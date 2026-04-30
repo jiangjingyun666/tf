@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>塔防游戏</title>
+    <style>
+        body{font-family:Arial,sans-serif;text-align:center;background:#f0f0f0;margin:0;padding:0;color:#333}
+        #main-menu{position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#1e5799,#2989d8,#207cca,#7db9e8);display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:10}
+        .game-title{font-size:2rem;color:#fff;text-shadow:3px 3px 5px rgba(0,0,0,.5);margin-bottom:.5rem;animation:pulse 2s infinite}
+        @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.03)}100%{transform:scale(1)}}
+        .menu-button{background:rgba(255,255,255,.85);color:#2989d8;border:none;border-radius:50px;padding:5px 14px;margin:2px;font-size:.75rem;cursor:pointer;width:150px;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+        .menu-button:hover{background:#fff;transform:translateY(-1px)}
+        #game-container{display:none;margin:8px auto;position:relative}
+        #game-canvas{background:#ddd;border:2px solid #333}
+        #ui-panel{background:#eee;padding:5px;max-width:800px;margin:3px auto;border-radius:4px}
+        .tower-option{display:inline-block;margin:1px;padding:3px 5px;background:#4CAF50;color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:.6rem}
+        .tower-option.ice-tower{background:#00bcd4}
+        .tower-option.poison-tower{background:#8bc34a}
+        .tower-option.aoe-tower{background:#ff9800}
+        .tower-option.gold-tower{background:#ffc107;color:#333}
+        .tower-option.lightning-tower{background:#ffeb3b;color:#333}
+        .tower-option.missile-tower{background:#f44336}
+        .tower-option.laser-tower{background:#e91e63}
+        .tower-option.summon-tower{background:#9c27b0}
+        .tower-option.slow-tower{background:#3f51b5}
+        .tower-option.charm-tower{background:#e91e63}
+        .tower-option.teleport-tower{background:#00bcd4}
+        .tower-option.exp-tower{background:#8bc34a;color:#333}
+        .upgrade-option{display:inline-block;margin:2px;padding:3px 5px;background:#3498db;color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:.65rem}
+        #secret-upgrade{background:#9b59b6}
+        .sell-option{background:#e74c3c}
+        #stats{margin-top:3px;font-size:12px;display:flex;justify-content:space-around;flex-wrap:wrap}
+        #game-over{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);color:#fff;padding:15px;border-radius:8px;display:none;z-index:20}
+        #instructions{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.95);color:#fff;padding:15px;border-radius:8px;max-width:550px;max-height:70vh;display:none;z-index:50;overflow-y:auto;text-align:left;line-height:1.3;font-size:.75rem}
+        #tower-info{position:absolute;background:rgba(0,0,0,.8);color:#fff;padding:5px;border-radius:4px;display:none;z-index:15;font-size:.7rem}
+        #achievement-toast{position:fixed;top:10px;right:10px;background:rgba(0,0,0,.9);color:#f1c40f;padding:8px 14px;border-radius:8px;z-index:100;display:none;border:2px solid #f1c40f;animation:slideIn .5s ease}
+        @keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+        .gold-coin{color:#f1c40f;font-weight:700}
+        .secret-coin{color:#9b59b6;font-weight:700}
+        #shop,#daily-tasks-panel,#skin-panel,#talent-panel,#encyclopedia-panel,#ranking-panel,#season-panel{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.95);color:#fff;padding:14px;display:none;z-index:40;box-sizing:border-box;overflow-y:auto}
+        .shop-header,.panel-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid #555;flex-wrap:wrap;gap:5px}
+        .shop-title,.panel-title{margin:0;font-size:1.2rem}
+        .shop-level-info{display:flex;align-items:center;gap:4px;background:#2c3e50;padding:3px 7px;border-radius:14px;font-size:.8rem}
+        .level-text{color:#f39c12;font-weight:700}
+        .level-up-btn{background:#f39c12;color:#333;border:none;padding:3px 7px;border-radius:8px;cursor:pointer;font-weight:700;font-size:.7rem}
+        .close-btn{background:#e74c3c;color:#fff;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:.8rem}
+        .shop-tabs{display:flex;gap:3px;margin-bottom:8px;flex-wrap:wrap}
+        .shop-tab{background:#444;color:#fff;border:none;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:.75rem}
+        .shop-tab.active{background:#f39c12;color:#333;font-weight:700}
+        .shop-tab-content{display:none}
+        .shop-tab-content.active{display:block}
+        .shop-section{margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #555}
+        .shop-item,.task-item,.skin-item,.talent-item{display:flex;justify-content:space-between;align-items:center;margin:5px 0;padding:5px 8px;background:#333;border-radius:4px;flex-wrap:wrap;gap:4px;font-size:.75rem}
+        .task-item.completed{border:2px solid #2ecc71}
+        .skin-item.equipped{border:2px solid #f39c12}
+        .buy-btn{background:#27ae60;color:#fff;border:none;padding:3px 8px;border-radius:3px;cursor:pointer;font-size:.7rem}
+        .achievement-category{margin-bottom:8px}
+        .achievement-item{display:flex;justify-content:space-between;padding:4px 5px;margin:2px 0;background:#2c2c2c;border-radius:3px;border:1px solid #444;font-size:.7rem}
+        .achievement-item.unlocked{border-color:#f1c40f;background:#2c2810}
+        #daily-checkin{background:#f1c40f;color:#333;font-weight:700;padding:5px 12px;margin:8px auto;display:block;border:none;border-radius:15px;cursor:pointer;font-size:.75rem}
+        #skill-cards-panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.9);color:#fff;padding:12px;border-radius:8px;display:none;z-index:30}
+        .cards-container{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}
+        .skill-card{background:#2c3e50;border-radius:4px;padding:4px;width:100px;cursor:pointer;border:2px solid transparent;font-size:.65rem}
+        .skill-card:hover{border-color:#3498db}
+        #gacha-panel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.9);color:#fff;padding:12px;border-radius:8px;display:none;z-index:30;text-align:center}
+        #map-select{position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(135deg,#1e5799,#2989d8,#207cca,#7db9e8);display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:15;display:none}
+        #map-editor{position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.9);color:#fff;padding:12px;display:none;z-index:25;box-sizing:border-box}
+        #map-editor-canvas{background:#ddd;border:2px solid #333}
+        .editor-btn{background:#3498db;color:#fff;border:none;padding:4px 8px;border-radius:3px;cursor:pointer;margin:0 2px;font-size:.7rem}
+        #editor-back{background:#e74c3c}
+        #editor-save{background:#27ae60}
+        .custom-map-locked{opacity:.6;cursor:not-allowed!important}
+        .skin-color-preview{width:18px;height:18px;border-radius:50%;display:inline-block;border:2px solid #fff;margin-right:5px;vertical-align:middle}
+        .screen-flash{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:90}
+        .combo-text{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);color:#ff6d00;font-size:1.5rem;font-weight:700;z-index:80;pointer-events:none;animation:comboUp 1s ease-out forwards}
+        @keyframes comboUp{from{opacity:1;transform:translate(-50%,-50%) scale(1)}to{opacity:0;transform:translate(-50%,-80%) scale(1.5)}}
+        .boss-border{position:fixed;top:0;left:0;width:100%;height:100%;border:4px solid red;pointer-events:none;z-index:85;animation:borderBlink .3s infinite alternate}
+        @keyframes borderBlink{from{border-color:red}to{border-color:transparent}}
+        #offline-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#222;color:#f1c40f;padding:15px;border-radius:8px;z-index:200;display:none;text-align:center}
+        .event-popup{position:fixed;top:20%;left:50%;transform:translate(-50%,-50%);background:#ff6d00;color:#fff;padding:12px 20px;border-radius:8px;z-index:150;font-size:1rem;font-weight:700;animation:eventPop 3s ease-out forwards;pointer-events:none}
+        @keyframes eventPop{0%{opacity:0;top:25%}20%{opacity:1;top:20%}80%{opacity:1;top:20%}100%{opacity:0;top:15%}}
+    </style>
+</head>
+<body>
+<div id="achievement-toast"><span class="achieve-icon">🏆</span><span class="achieve-name"></span><span class="achieve-reward"></span></div>
+<div id="offline-popup"><h2>⏰ 离线收益</h2><p id="offline-time"></p><p id="offline-gold"></p><button class="menu-button" id="close-offline" style="width:auto;padding:6px 15px;">领取</button></div>
+<div id="main-menu">
+    <h1 class="game-title">塔防游戏</h1>
+    <button class="menu-button" id="start-game">开始游戏</button>
+    <button class="menu-button" id="daily-tasks-btn">📋 每日任务</button>
+    <button class="menu-button" id="shop-btn">🏪 商店</button>
+    <button class="menu-button" id="skin-shop-btn">🎨 皮肤商店</button>
+    <button class="menu-button" id="gacha-btn">🎰 技能抽奖</button>
+    <button class="menu-button" id="daily-checkin">📅 每日签到</button>
+    <button class="menu-button" id="talent-btn" style="background:#e67e22;color:#fff;">⭐ 天赋树</button>
+    <button class="menu-button" id="season-btn" style="background:#ff5722;color:#fff;">📅 赛季</button>
+    <button class="menu-button" id="encyclopedia-btn" style="background:#16a085;color:#fff;">📖 图鉴</button>
+    <button class="menu-button" id="ranking-btn" style="background:#8e44ad;color:#fff;">🏅 排行榜</button>
+    <button class="menu-button" id="how-to-play">📖 说明书</button>
+    <button class="menu-button" id="clear-data-btn" style="background:#e74c3c;color:#fff;">🗑️ 清除数据</button>
+    <div style="color:#fff;font-size:.75rem;margin-top:4px;">金币:<span id="menu-gold" class="gold-coin">0</span> 秘密币:<span id="menu-secret-coin" class="secret-coin">0</span> 积分:<span id="menu-score">0</span> 等级:<span id="menu-level" style="color:#f39c12;">1</span>/10</div>
+</div>
+<div id="instructions">
+    <h2>📖 游戏完整说明书</h2>
+    <button class="menu-button" id="close-instructions" style="width:auto;padding:6px 16px;display:block;margin:6px auto;">关闭</button>
+
+    <h3>🎮 基本玩法</h3>
+    <p>建造炮塔阻止敌人到达终点。击杀敌人获得<strong>金币</strong>和<strong>积分</strong>。每波结束奖励积分。生命归零游戏结束。</p>
+
+    <h3>🏗️ 炮塔一览（共16种）</h3>
+    <table>
+        <tr><th>名称</th><th>花费</th><th>范围</th><th>伤害</th><th>冷却</th><th>特殊</th></tr>
+        <tr><td>基础炮塔</td><td>50金</td><td>100</td><td>10</td><td>30帧</td><td>均衡，5级进化突击炮台</td></tr>
+        <tr><td>加农炮</td><td>100金</td><td>80</td><td>25</td><td>60帧</td><td>高伤害慢速，5级进化毁灭加农</td></tr>
+        <tr><td>狙击塔</td><td>150金</td><td>150</td><td>40</td><td>90帧</td><td>超远射程，可打飞行敌人，5级进化死神之眼</td></tr>
+        <tr><td>冰塔</td><td>120金</td><td>90</td><td>8</td><td>40帧</td><td>30%减速2秒，可打飞行敌人，5级进化极寒冰塔（减速50%）</td></tr>
+        <tr><td>毒塔</td><td>150金</td><td>100</td><td>5</td><td>25帧</td><td>100%中毒3秒，5级进化剧毒之塔（毒伤翻倍持续5秒）</td></tr>
+        <tr><td>榴弹塔</td><td>200金</td><td>70</td><td>35</td><td>80帧</td><td>溅射50px范围50%伤害，5级进化爆破专家（溅射80px）</td></tr>
+        <tr><td>金币塔</td><td>180金</td><td>0</td><td>0</td><td>180帧</td><td>每3秒产5金币，5级进化金库（产10金/次）</td></tr>
+        <tr><td>路障</td><td>30金</td><td>0</td><td>0</td><td>-</td><td>阻挡敌人，50血量，被撞碎或3秒后敌人强行通过</td></tr>
+        <tr><td>闪电塔🆕</td><td>180金</td><td>100</td><td>15</td><td>50帧</td><td>连锁攻击3个敌人，5级进化雷霆之塔（连锁5个）</td></tr>
+        <tr><td>导弹塔🆕</td><td>250金</td><td>200</td><td>80</td><td>120帧</td><td>超远程高伤，溅射40px，5级进化核弹发射井（溅射100px）</td></tr>
+        <tr><td>激光塔🆕</td><td>200金</td><td>120</td><td>20</td><td>10帧</td><td>直线灼烧持续伤害，5级进化等离子炮</td></tr>
+        <tr><td>召唤塔🆕</td><td>150金</td><td>0</td><td>0</td><td>200帧</td><td>召唤1个小兵反向移动挡路，5级进化军团召唤（召唤3个）</td></tr>
+        <tr><td>减速光环🆕</td><td>200金</td><td>80</td><td>0</td><td>0</td><td>范围内敌人减速30%，5级进化冰冻光环（减速50%）</td></tr>
+        <tr><td>魅惑塔🆕</td><td>220金</td><td>100</td><td>0</td><td>150帧</td><td>让1个敌人反向行走，5级进化精神控制（魅惑2个）</td></tr>
+        <tr><td>传送塔🆕</td><td>200金</td><td>100</td><td>0</td><td>200帧</td><td>传送1个敌人回起点，5级进化时空裂隙（传送2个）</td></tr>
+        <tr><td>经验塔🆕</td><td>150金</td><td>80</td><td>0</td><td>0</td><td>周围炮塔经验2倍，5级进化大师之塔（经验3倍）</td></tr>
+    </table>
+
+    <h3>👾 敌人一览（共19种）</h3>
+    <table>
+        <tr><th>敌人</th><th>出现波次</th><th>血量</th><th>速度</th><th>赏金</th><th>特性</th></tr>
+        <tr><td>普通敌人</td><td>1波起</td><td>30</td><td>1</td><td>10</td><td>-</td></tr>
+        <tr><td>中型敌人</td><td>3波起</td><td>60</td><td>0.7</td><td>20</td><td>-</td></tr>
+        <tr><td>重型敌人</td><td>5波起</td><td>100</td><td>0.5</td><td>30</td><td>-</td></tr>
+        <tr><td>飞行敌人</td><td>4波起</td><td>40</td><td>1.5</td><td>25</td><td>直线飞行，仅狙击塔和冰塔可攻击</td></tr>
+        <tr><td>隐身敌人</td><td>6波起</td><td>50</td><td>0.8</td><td>35</td><td>周期性透明（无法被攻击）</td></tr>
+        <tr><td>治疗敌人</td><td>8波起</td><td>70</td><td>0.6</td><td>40</td><td>每3秒给周围敌人回15血</td></tr>
+        <tr><td>Boss</td><td>10波必出</td><td>300+</td><td>0.3</td><td>200</td><td>免疫冰冻和灼烧，死亡概率掉落技能牌</td></tr>
+        <tr><td>分裂敌人</td><td>5波起</td><td>50</td><td>0.7</td><td>15</td><td>死后分裂成2个小敌人</td></tr>
+        <tr><td>护盾敌人</td><td>4波起</td><td>40</td><td>0.6</td><td>20</td><td>有30点护盾，破盾后才能伤血</td></tr>
+        <tr><td>偷钱敌人</td><td>3波起</td><td>45</td><td>1.2</td><td>10</td><td>到达终点偷20金币</td></tr>
+        <tr><td>瞬移敌人</td><td>6波起</td><td>35</td><td>0.9</td><td>20</td><td>偶尔向前跳80px</td></tr>
+        <tr><td>反弹敌人🆕</td><td>5波起</td><td>50</td><td>0.7</td><td>25</td><td>被攻击时反弹伤害给最近炮塔</td></tr>
+        <tr><td>加速敌人🆕</td><td>4波起</td><td>35</td><td>1.3</td><td>20</td><td>越走越快</td></tr>
+        <tr><td>钻地敌人🆕</td><td>7波起</td><td>45</td><td>0.8</td><td>20</td><td>周期性钻入地下躲避攻击</td></tr>
+        <tr><td>反伤光环🆕</td><td>8波起</td><td>60</td><td>0.5</td><td>30</td><td>周围敌人受到伤害减半</td></tr>
+        <tr><td>自爆敌人🆕</td><td>6波起</td><td>40</td><td>0.9</td><td>15</td><td>到达终点时爆炸伤害周围炮塔</td></tr>
+        <tr><td>吸血敌人🆕</td><td>5波起</td><td>50</td><td>0.7</td><td>25</td><td>攻击最近炮塔并回血</td></tr>
+        <tr><td>免疫减速🆕</td><td>4波起</td><td>55</td><td>0.8</td><td>20</td><td>冰塔减速无效</td></tr>
+        <tr><td>镜像敌人🆕</td><td>7波起</td><td>45</td><td>0.7</td><td>30</td><td>30%概率生成幻影分身</td></tr>
+    </table>
+
+    <h3>⭐ 炮塔进化（5级）</h3>
+    <p>炮塔升级到<strong>5级</strong>后，可花费<strong>300金币</strong>进化为更强形态。进化后外观变化（橙色虚线边框+★标记），并获得大幅属性提升。</p>
+    <table>
+        <tr><th>炮塔</th><th>进化后名称</th><th>进化效果</th></tr>
+        <tr><td>基础炮塔</td><td>突击炮台</td><td>攻速+30%，伤害+15%</td></tr>
+        <tr><td>加农炮</td><td>毁灭加农</td><td>伤害+80%，范围+20%</td></tr>
+        <tr><td>狙击塔</td><td>死神之眼</td><td>伤害+60%，获得暴击能力</td></tr>
+        <tr><td>冰塔</td><td>极寒冰塔</td><td>减速概率提升至50%</td></tr>
+        <tr><td>毒塔</td><td>剧毒之塔</td><td>中毒伤害翻倍，持续5秒</td></tr>
+        <tr><td>榴弹塔</td><td>爆破专家</td><td>溅射范围扩大至80px</td></tr>
+        <tr><td>金币塔</td><td>金库</td><td>产金币翻倍至10金币/次</td></tr>
+        <tr><td>闪电塔</td><td>雷霆之塔</td><td>连锁数量从3个增加到5个</td></tr>
+        <tr><td>导弹塔</td><td>核弹发射井</td><td>溅射范围从40px扩大到100px</td></tr>
+        <tr><td>激光塔</td><td>等离子炮</td><td>持续灼烧伤害</td></tr>
+        <tr><td>召唤塔</td><td>军团召唤</td><td>召唤数量从1个增加到3个</td></tr>
+        <tr><td>减速光环</td><td>冰冻光环</td><td>减速效果从30%提升到50%</td></tr>
+        <tr><td>魅惑塔</td><td>精神控制</td><td>魅惑数量从1个增加到2个</td></tr>
+        <tr><td>传送塔</td><td>时空裂隙</td><td>传送数量从1个增加到2个</td></tr>
+        <tr><td>经验塔</td><td>大师之塔</td><td>经验加成从2倍提升到3倍</td></tr>
+    </table>
+
+    <h3>🎨 皮肤染色</h3>
+    <p>在<strong>皮肤商店</strong>中花费300金币购买皮肤（共16款）。购买后，选中炮塔点击"染色"按钮，选择皮肤即可给该类型所有炮塔换色。点击"卸色"可恢复默认颜色。</p>
+
+    <h3>⚡ 随机事件</h3>
+    <p>每<strong>5波</strong>触发一次随机事件，屏幕中央会显示事件名称：</p>
+    <ul>
+        <li><strong>双倍金币</strong>：10秒内所有金币获取翻倍</li>
+        <li><strong>全屏冰冻</strong>：所有敌人冻结5秒</li>
+        <li><strong>空降Boss</strong>：突然出现一个Boss敌人</li>
+        <li><strong>炮塔强化</strong>：随机一个炮塔伤害翻倍10秒</li>
+        <li><strong>敌人加速</strong>：所有敌人加速30%</li>
+        <li><strong>金币雨</strong>：直接获得100金币</li>
+    </ul>
+
+    <h3>📋 每日任务</h3>
+    <p>每天随机刷新3个任务，完成后在每日任务面板领取金币或秘密币奖励。凌晨0点自动刷新。</p>
+
+    <h3>🏆 成就系统</h3>
+    <p>共20个成就，分为杀敌、炮塔、收集、经营、等级、挑战六大类。在商店-成就标签页查看进度。完成成就自动获得金币或秘密币奖励。</p>
+
+    <h3>⭐ 天赋树</h3>
+    <p>用<strong>积分</strong>点亮天赋节点，获得永久加成：</p>
+    <ul>
+        <li>金币加成：每级+10%，最高5级</li>
+        <li>伤害加成：每级+5%，最高5级</li>
+        <li>攻速加成：每级+8%，最高5级</li>
+        <li>射程加成：每级+6%，最高5级</li>
+        <li>额外生命：每级+2，最高3级</li>
+    </ul>
+
+    <h3>📖 图鉴</h3>
+    <p>击杀过的敌人自动收集到图鉴中。集齐全部<strong>19种</strong>敌人图鉴可获得<strong>500金币</strong>奖励。</p>
+
+    <h3>🏅 排行榜</h3>
+    <p>记录最高分、最高波数、总击杀数、总建造数。数据保存在本地。</p>
+
+    <h3>📅 赛季通行证</h3>
+    <p>每波结束获得<strong>10赛季经验</strong>，积累经验提升赛季等级。赛季等级越高，下一赛季起始奖励越多。</p>
+
+    <h3>🔮 技能牌合成</h3>
+    <p>3张相同的技能牌可以合成1张随机新牌。在商店-合成标签页操作。</p>
+
+    <h3>💰 利息系统</h3>
+    <p>每波结束时，按当前持有金币的<strong>10%</strong>发放利息。金币越多，利息越多。</p>
+
+    <h3>⏰ 离线收益</h3>
+    <p>关闭游戏后，每分钟获得<strong>10金币</strong>。再次打开游戏时自动弹出领取窗口。</p>
+
+    <h3>💾 存档系统</h3>
+    <p>游戏右上角<strong>💾按钮</strong>保存当前进度（包括炮塔、敌人、波数）。在地图选择面板点击<strong>📂打开存档</strong>恢复游戏。每人只有一个存档槽位，新保存会覆盖旧存档。</p>
+
+    <h3>🔄 货币与等级</h3>
+    <ul>
+        <li>100金币 → 兑换1秘密币（商店操作）</li>
+        <li>1000积分 → 兑换100金币（商店操作）</li>
+        <li>10000金币 → 提升1等级（最高10级）</li>
+        <li>自定义地图需要<strong>5级</strong>解锁</li>
+        <li>路障必须放置在<strong>灰色路径上</strong></li>
+    </ul>
+
+    <h3>💡 新手小贴士</h3>
+    <ul>
+        <li>前期优先建造基础炮塔，性价比最高</li>
+        <li>狙击塔适合放在拐弯处，覆盖更多路径</li>
+        <li>金币塔越早建造收益越大，不攻击但被动产金币</li>
+        <li>飞行敌人只有狙击塔和冰塔能打到</li>
+        <li>Boss免疫冰冻和灼烧效果，用高伤害炮塔硬打</li>
+        <li>路障可以卡住敌人，但有血量限制，会被撞碎</li>
+        <li>闪电塔的连锁攻击对付密集敌人效果极佳</li>
+        <li>魅惑塔可以让敌人反向走，配合传送塔循环击杀</li>
+        <li>减速光环+冰塔可以叠加减速效果</li>
+        <li>每5波触发随机事件，可能改变战局</li>
+        <li>天赋树的金币加成和利息系统叠加收益巨大</li>
+        <li>记得经常保存存档，意外退出可以读取恢复</li>
+    </ul>
+</div>
+<div id="map-select"><h1 class="game-title">选择地图</h1><button class="menu-button" id="random-map">随机地图</button><button class="menu-button" id="custom-map">自定义地图<span style="font-size:.6rem;">(需5级)</span></button><button class="menu-button" id="back-to-main">返回主菜单</button><button class="menu-button" id="load-slot-btn" style="background:#f39c12;color:#fff;">📂 打开存档</button></div>
+<div id="map-editor"><h2>自定义地图编辑器</h2><p>点击画布添加路径点</p><canvas id="map-editor-canvas" width="600" height="400"></canvas><div class="editor-controls"><button class="editor-btn" id="editor-clear">清除</button><button class="editor-btn" id="editor-back">返回</button><button class="editor-btn" id="editor-save">保存并开始</button></div><div id="path-points-count">路径点:0</div></div>
+<div id="shop"><div class="shop-header"><h2 class="shop-title">🏪 商店</h2><div class="shop-level-info">等级:<span class="level-text" id="shop-level">1</span>/10 <button class="level-up-btn" id="level-up-btn">升级(1万金)</button></div><button class="close-btn" id="close-shop">退出</button></div><div class="shop-tabs"><button class="shop-tab active" data-tab="tab-shop-items">物品</button><button class="shop-tab" data-tab="tab-achievements">🏆成就</button><button class="shop-tab" data-tab="tab-synthesize">🔮合成</button></div><div class="shop-tab-content active" id="tab-shop-items"><div class="shop-section"><h3>每日福利</h3><button class="buy-btn" id="shop-checkin">签到(100金)</button></div><div class="shop-section"><h3>兑换</h3><div class="shop-item"><span>100金币→1秘密币</span><button class="buy-btn" id="exchange-in-shop">兑换</button></div><div class="shop-item"><span>1000积分→100金币</span><button class="buy-btn" id="score-to-gold">兑换</button></div></div><div class="shop-section"><h3>技能抽奖</h3><div class="shop-item"><span>100金币(50%概率)</span><button class="buy-btn" id="shop-gacha">抽奖</button></div></div><div class="shop-section"><h3>技能牌购买</h3><div class="shop-item"><div><strong>快速射击</strong></div><span>500金</span><button class="buy-btn" data-card="rapidFire">购买</button></div><div class="shop-item"><div><strong>穿甲弹</strong></div><span>500金</span><button class="buy-btn" data-card="armorPiercing">购买</button></div><div class="shop-item"><div><strong>射程增强</strong></div><span>300金+1秘币</span><button class="buy-btn" data-card="extendedRange">购买</button></div><div class="shop-item"><div><strong>暴击几率</strong></div><span>800金+2秘币</span><button class="buy-btn" data-card="criticalHit">购买</button></div><div class="shop-item"><div><strong>冰冻效果</strong></div><span>600金+1秘币</span><button class="buy-btn" data-card="freezeEffect">购买</button></div><div class="shop-item"><div><strong>火焰灼烧</strong></div><span>400金+1秘币</span><button class="buy-btn" data-card="fireEffect">购买</button></div></div></div><div class="shop-tab-content" id="tab-achievements"><div id="achievements-panel"><h3>🏆成就系统</h3><div class="achieve-summary" id="achieve-summary">已解锁:0/20</div><div id="achievements-list"></div></div></div><div class="shop-tab-content" id="tab-synthesize"><h3>🔮技能牌合成</h3><p style="color:#aaa;">3张相同技能牌合成1张随机新牌</p><div id="synthesize-list"></div></div></div>
+<div id="daily-tasks-panel"><div class="panel-header"><h2 class="panel-title">📋每日任务</h2><button class="close-btn" id="close-daily-tasks">退出</button></div><p style="color:#aaa;">每天3个任务，凌晨0点刷新</p><div id="daily-tasks-list"></div></div>
+<div id="skin-panel"><div class="panel-header"><h2 class="panel-title">🎨皮肤商店</h2><button class="close-btn" id="close-skin-shop">退出</button></div><p style="color:#aaa;">每款300金，购买后可给炮塔类型染色</p><div id="skin-list"></div></div>
+<div id="talent-panel"><div class="panel-header"><h2 class="panel-title">⭐天赋树</h2><button class="close-btn" id="close-talent">退出</button></div><p style="color:#aaa;">用积分点亮天赋，永久加成。积分:<span id="talent-score"></span></p><div id="talent-list"></div></div>
+<div id="season-panel"><div class="panel-header"><h2 class="panel-title">📅赛季通行证</h2><button class="close-btn" id="close-season">退出</button></div><p style="color:#aaa;">每月刷新，做任务升级领奖励</p><div id="season-list"></div></div>
+<div id="encyclopedia-panel"><div class="panel-header"><h2 class="panel-title">📖敌人图鉴</h2><button class="close-btn" id="close-encyclopedia">退出</button></div><div id="encyclopedia-list"></div></div>
+<div id="ranking-panel"><div class="panel-header"><h2 class="panel-title">🏅排行榜</h2><button class="close-btn" id="close-ranking">退出</button></div><div id="ranking-list"></div></div>
+<div id="skill-cards-panel"><h2>选择技能牌</h2><div class="cards-container" id="player-cards"></div><button class="menu-button" id="close-cards-panel">关闭</button></div>
+<div id="gacha-panel"><h2>技能抽奖</h2><p>100金一次，50%概率</p><div id="gacha-result"></div><button class="menu-button" id="draw-gacha">抽奖</button><button class="menu-button" id="close-gacha">关闭</button></div>
+<div id="game-container"><canvas id="game-canvas" width="600" height="400"></canvas><div style="position:absolute;top:5px;right:5px;z-index:5;display:flex;gap:3px;"><button class="menu-button" id="save-slot-btn" style="width:auto;padding:3px 6px;font-size:.6rem;background:#2ecc71;color:#fff;">💾</button><button class="menu-button" id="exit-game" style="width:auto;padding:3px 6px;font-size:.6rem;">退出</button></div><div id="tower-info"><h3 id="tower-type">炮塔</h3><p>等级:<span id="tower-level">1</span> 伤害:<span id="tower-damage">10</span> 范围:<span id="tower-range">100</span></p><button id="secret-upgrade" class="upgrade-option">秘密升级</button><button id="apply-skill-card" class="upgrade-option">技能牌</button><button id="paint-type" class="upgrade-option" style="background:#ff9800;">染色</button><button id="unpaint-type" class="upgrade-option" style="background:#607d8b;display:none;">卸色</button><button id="evolve-tower" class="upgrade-option evolve-btn" style="display:none;">进化(300金)</button><button id="upgrade-tower" class="upgrade-option" style="background:#27ae60;">升级(<span id="upgrade-cost">50</span>金)</button><button id="sell-tower" class="sell-option">出售</button></div><div id="game-over"><h2>游戏结束!</h2><p id="final-score">得分:0</p><button class="menu-button" id="restart-game">再来</button><button class="menu-button" id="return-menu">返回菜单</button></div></div>
+<div id="ui-panel"><div><button class="tower-option" data-type="basic">基础</button><button class="tower-option" data-type="cannon">加农</button><button class="tower-option" data-type="sniper">狙击</button><button class="tower-option ice-tower" data-type="ice">冰塔</button><button class="tower-option poison-tower" data-type="poison">毒塔</button><button class="tower-option aoe-tower" data-type="aoe">榴弹</button><button class="tower-option gold-tower" data-type="goldTower">金币</button><button class="tower-option" data-type="wall" style="background:#795548;">路障</button><button class="tower-option lightning-tower" data-type="lightning">闪电</button><button class="tower-option missile-tower" data-type="missile">导弹</button><button class="tower-option laser-tower" data-type="laser">激光</button><button class="tower-option summon-tower" data-type="summon">召唤</button><button class="tower-option slow-tower" data-type="slow">减速</button><button class="tower-option charm-tower" data-type="charm">魅惑</button><button class="tower-option teleport-tower" data-type="teleport">传送</button><button class="tower-option exp-tower" data-type="exp">经验</button></div><div id="stats"><span>❤️<span id="lives">10</span></span><span>💰<span id="gold" class="gold-coin">0</span></span><span>💎<span id="secret-coin" class="secret-coin">0</span></span><span>⭐<span id="score">0</span></span><span>🌊<span id="wave">1</span></span></div></div>
+<script>
+// ==================== 音效引擎 ====================
+var AudioCtx = window.AudioContext || window.webkitAudioContext;
+var audioCtx;
+function initAudio() { if (!audioCtx) audioCtx = new AudioCtx(); }
+function playTone(freq, type, duration, vol, glide) {
+    if (!audioCtx) return;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    if (glide) osc.frequency.linearRampToValueAtTime(freq * glide, audioCtx.currentTime + duration);
+    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+    gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + duration);
+    osc.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(); osc.stop(audioCtx.currentTime + duration);
+}
+function sfxShoot(type) {
+    initAudio();
+    if (type === 'sniper') playTone(800, 'square', 0.05, 0.1, 2);
+    else if (type === 'cannon') playTone(150, 'sawtooth', 0.08, 0.15, 0.5);
+    else if (type === 'ice') playTone(2000, 'sine', 0.06, 0.08, 3);
+    else if (type === 'aoe') playTone(100, 'triangle', 0.1, 0.2, 0.3);
+    else if (type === 'poison') playTone(600, 'sine', 0.04, 0.06, 1.5);
+    else if (type === 'lightning') playTone(1200, 'sawtooth', 0.04, 0.08, 3);
+    else if (type === 'missile') playTone(80, 'sawtooth', 0.12, 0.2, 0.3);
+    else if (type === 'laser') playTone(3000, 'sine', 0.06, 0.05, 0.5);
+    else playTone(400, 'square', 0.03, 0.08, 1);
+}
+function sfxDeath(isBoss) { initAudio(); if (isBoss) { playTone(60, 'sawtooth', 0.5, 0.3, 0.2); setTimeout(function() { playTone(40, 'square', 0.3, 0.2, 0.5); }, 200); } else { playTone(300 + Math.random() * 200, 'square', 0.03, 0.05, 0.5); } }
+function sfxBossIntro() { initAudio(); playTone(80, 'sawtooth', 0.8, 0.25, 0.3); setTimeout(function() { playTone(50, 'square', 0.5, 0.2, 0.5); }, 300); setTimeout(function() { playTone(30, 'triangle', 0.6, 0.15, 0.4); }, 600); }
+function sfxWaveStart(wave) { initAudio(); if (wave >= 10) { playTone(500, 'square', 0.1, 0.1, 2); setTimeout(function() { playTone(700, 'square', 0.08, 0.1, 2); }, 150); } else if (wave >= 5) { playTone(400, 'triangle', 0.08, 0.08, 1.5); } else { playTone(300, 'sine', 0.05, 0.05, 1); } }
+function sfxClick() { initAudio(); playTone(600, 'sine', 0.02, 0.04, 0.5); }
+function sfxGold() { initAudio(); playTone(800, 'sine', 0.05, 0.06, 1.5); setTimeout(function() { playTone(1000, 'sine', 0.04, 0.05, 1.5); }, 100); }
+function sfxCritical() { initAudio(); playTone(1000, 'sawtooth', 0.04, 0.1, 2); }
+function sfxEvolve() { initAudio(); playTone(300, 'sine', 0.1, 0.1, 3); setTimeout(function() { playTone(600, 'sine', 0.08, 0.1, 2); }, 150); setTimeout(function() { playTone(900, 'sine', 0.06, 0.08, 1.5); }, 300); }
+function sfxWallHit() { if (Math.random() < 0.3) { initAudio(); playTone(150, 'triangle', 0.03, 0.05, 0.5); } }
+function sfxGameOver() { initAudio(); playTone(200, 'sawtooth', 0.3, 0.15, 0.3); setTimeout(function() { playTone(150, 'square', 0.4, 0.15, 0.2); }, 300); setTimeout(function() { playTone(100, 'triangle', 0.5, 0.1, 0.3); }, 600); }
+function sfxLightning() { initAudio(); playTone(2000, 'sawtooth', 0.06, 0.12, 4); playTone(800, 'square', 0.04, 0.06, 0.5); }
+function sfxMissile() { initAudio(); playTone(60, 'sawtooth', 0.2, 0.2, 0.2); setTimeout(function() { playTone(30, 'square', 0.3, 0.25, 0.3); }, 150); }
+function sfxLaser() { initAudio(); playTone(3000, 'sine', 0.08, 0.04, 0.5); }
+function sfxCharm() { initAudio(); playTone(500, 'sine', 0.06, 0.06, 1.5); setTimeout(function() { playTone(300, 'sine', 0.06, 0.06, 0.5); }, 100); }
+function sfxTeleport() { initAudio(); playTone(1500, 'sine', 0.04, 0.08, 0.3); }
+function sfxExplode() { initAudio(); playTone(100, 'sawtooth', 0.15, 0.2, 0.2); }
+function sfxDrain() { initAudio(); playTone(200, 'sawtooth', 0.08, 0.06, 0.5); }
+function sfxMirror() { initAudio(); playTone(400, 'sine', 0.03, 0.05, 1.5); playTone(410, 'sine', 0.03, 0.05, 1.5); }
+
+// ==================== 成就定义 ====================
+const ACHIEVEMENTS = {
+    killer_1: { id:'killer_1',name:'初级猎手',desc:'累计击杀50个敌人',category:'杀敌',icon:'🎯',check:function(s){return s.totalKills>=50},getProgress:function(s){return Math.min(s.totalKills,50)+'/50'},reward:{gold:100}},
+    killer_2: { id:'killer_2',name:'熟练战士',desc:'累计击杀200个敌人',category:'杀敌',icon:'⚔️',check:function(s){return s.totalKills>=200},getProgress:function(s){return Math.min(s.totalKills,200)+'/200'},reward:{gold:200}},
+    killer_3: { id:'killer_3',name:'灭绝大师',desc:'累计击杀1000个敌人',category:'杀敌',icon:'💀',check:function(s){return s.totalKills>=1000},getProgress:function(s){return Math.min(s.totalKills,1000)+'/1000'},reward:{gold:500,secretCoin:1}},
+    killer_4: { id:'killer_4',name:'超神杀戮',desc:'累计击杀5000个敌人',category:'杀敌',icon:'🔥',check:function(s){return s.totalKills>=5000},getProgress:function(s){return Math.min(s.totalKills,5000)+'/5000'},reward:{gold:1000,secretCoin:2}},
+    tower_builder: { id:'tower_builder',name:'建筑师',desc:'一局建造5座炮塔',category:'炮塔',icon:'🏗️',check:function(s,se){return se.towersBuiltThisGame>=5},getProgress:function(s,se){return Math.min(se.towersBuiltThisGame,5)+'/5(本局)'},reward:{gold:100}},
+    tower_master: { id:'tower_master',name:'炮塔达人',desc:'累计建造30座炮塔',category:'炮塔',icon:'🏰',check:function(s){return s.totalTowersBuilt>=30},getProgress:function(s){return Math.min(s.totalTowersBuilt,30)+'/30'},reward:{gold:200}},
+    secret_power: { id:'secret_power',name:'秘密之力',desc:'累计5次秘密升级',category:'炮塔',icon:'🔮',check:function(s){return s.totalSecretUpgrades>=5},getProgress:function(s){return Math.min(s.totalSecretUpgrades,5)+'/5'},reward:{secretCoin:1}},
+    triple_type: { id:'triple_type',name:'军火库',desc:'同时拥有基础、加农、狙击塔',category:'炮塔',icon:'🏭',check:function(s,se){return se.hasAllThreeTypes},getProgress:function(s,se){return se.hasAllThreeTypes?'完成':'未完成'},reward:{gold:150}},
+    collector_3: { id:'collector_3',name:'技能收藏家',desc:'获得3种不同技能牌',category:'收集',icon:'🃏',check:function(s){return s.uniqueCardsCollected>=3},getProgress:function(s){return Math.min(s.uniqueCardsCollected,3)+'/3'},reward:{gold:200}},
+    collector_all: { id:'collector_all',name:'全副武装',desc:'获得全部6种技能牌',category:'收集',icon:'👑',check:function(s){return s.uniqueCardsCollected>=6},getProgress:function(s){return Math.min(s.uniqueCardsCollected,6)+'/6'},reward:{gold:500,secretCoin:1}},
+    unlucky: { id:'unlucky',name:'倒霉蛋',desc:'抽奖连续3次未中',category:'收集',icon:'🍀',check:function(s){return s.consecutiveGachaFail>=3},getProgress:function(s){return Math.min(s.consecutiveGachaFail,3)+'/3'},reward:{gold:150}},
+    big_spender: { id:'big_spender',name:'挥金如土',desc:'抽奖累计消耗1000金币',category:'收集',icon:'💰',check:function(s){return s.totalGachaSpent>=1000},getProgress:function(s){return Math.min(s.totalGachaSpent,1000)+'/1000'},reward:{gold:200,secretCoin:1}},
+    first_gold: { id:'first_gold',name:'第一桶金',desc:'累计获得500金币',category:'经营',icon:'🪙',check:function(s){return s.totalGoldEarned>=500},getProgress:function(s){return Math.min(s.totalGoldEarned,500)+'/500'},reward:{gold:50}},
+    millionaire: { id:'millionaire',name:'百万富翁',desc:'累计获得10000金币',category:'经营',icon:'💎',check:function(s){return s.totalGoldEarned>=10000},getProgress:function(s){return Math.min(s.totalGoldEarned,10000)+'/10000'},reward:{gold:500}},
+    score_master: { id:'score_master',name:'积分达人',desc:'累计获得3000积分',category:'经营',icon:'📊',check:function(s){return s.totalScoreEarned>=3000},getProgress:function(s){return Math.min(s.totalScoreEarned,3000)+'/3000'},reward:{gold:200}},
+    level_2: { id:'level_2',name:'初出茅庐',desc:'达到等级2',category:'等级',icon:'⭐',check:function(s,se,gs){return gs.level>=2},getProgress:function(s,se,gs){return gs.level>=2?'完成':gs.level+'/2'},reward:{gold:200}},
+    level_5: { id:'level_5',name:'小有成就',desc:'达到等级5',category:'等级',icon:'🌟',check:function(s,se,gs){return gs.level>=5},getProgress:function(s,se,gs){return gs.level>=5?'完成':gs.level+'/5'},reward:{gold:500}},
+    level_10: { id:'level_10',name:'巅峰强者',desc:'达到等级10',category:'等级',icon:'👑',check:function(s,se,gs){return gs.level>=10},getProgress:function(s,se,gs){return gs.level>=10?'完成':gs.level+'/10'},reward:{gold:1000,secretCoin:2}},
+    iron_wall: { id:'iron_wall',name:'铜墙铁壁',desc:'前5波不掉血',category:'挑战',icon:'🛡️',check:function(s,se){return se.perfectFirst5Waves},getProgress:function(s,se){return se.perfectFirst5Waves?'完成':(s.waveReached>=5?'已受伤':(s.waveReached||0)+'/5')},reward:{gold:300}},
+    checkin_streak: { id:'checkin_streak',name:'签到标兵',desc:'连续签到7天',category:'挑战',icon:'📅',check:function(s){return s.maxCheckinStreak>=7},getProgress:function(s){return Math.min(s.maxCheckinStreak,7)+'/7'},reward:{gold:200}},
+    custom_master: { id:'custom_master',name:'自定义大师',desc:'自定义地图过10波',category:'挑战',icon:'🗺️',check:function(s){return s.customMapWavesCleared>=10},getProgress:function(s){return Math.min(s.customMapWavesCleared,10)+'/10'},reward:{gold:300,secretCoin:1}}
+};
+
+// ==================== 技能牌 ====================
+const SKILL_CARDS = {
+    rapidFire:{name:"快速射击",desc:"攻速+20%",cost:{gold:500},effect:function(t){t.fireRateMultiplier=0.8}},
+    armorPiercing:{name:"穿甲弹",desc:"伤害+15%",cost:{gold:500},effect:function(t){t.damageMultiplier=1.15}},
+    extendedRange:{name:"射程增强",desc:"射程+25%",cost:{gold:300,secretCoin:1},effect:function(t){t.rangeMultiplier=1.25}},
+    criticalHit:{name:"暴击几率",desc:"10%双倍",cost:{gold:800,secretCoin:2},effect:function(t){t.hasCritical=true}},
+    freezeEffect:{name:"冰冻效果",desc:"10%冻结2秒",cost:{gold:600,secretCoin:1},effect:function(t){t.hasFreeze=true}},
+    fireEffect:{name:"火焰灼烧",desc:"20%着火1秒",cost:{gold:400,secretCoin:1},effect:function(t){t.hasFire=true}}
+};
+
+// ==================== 炮塔类型 ====================
+const TOWER_TYPES = {
+    basic:{name:"基础炮塔",cost:50,range:100,damage:10,cooldown:30,color:'#3498db',size:15,upgradeCost:50,dmgUp:5,rangeUp:10,secretBonus:10,evolveName:'突击炮台',evolveDesc:'攻速+30%',evolveEffect:function(t){t.fireRateMultiplier*=0.7;t.damageMultiplier+=0.15}},
+    cannon:{name:"加农炮",cost:100,range:80,damage:25,cooldown:60,color:'#e74c3c',size:20,upgradeCost:75,dmgUp:10,rangeUp:5,secretBonus:20,evolveName:'毁灭加农',evolveDesc:'伤害+80%',evolveEffect:function(t){t.damageMultiplier+=0.8;t.rangeMultiplier+=0.2}},
+    sniper:{name:"狙击塔",cost:150,range:150,damage:40,cooldown:90,color:'#2ecc71',size:15,upgradeCost:100,dmgUp:15,rangeUp:15,secretBonus:30,evolveName:'死神之眼',evolveDesc:'伤害+60%',evolveEffect:function(t){t.damageMultiplier+=0.6;t.hasCritical=true}},
+    ice:{name:"冰塔",cost:120,range:90,damage:8,cooldown:40,color:'#00e5ff',size:15,upgradeCost:60,dmgUp:3,rangeUp:8,secretBonus:5,evolveName:'极寒冰塔',evolveDesc:'减速50%',evolveEffect:function(t){t.freezeChance=0.5},freezeChance:0.3,freezeDuration:120},
+    poison:{name:"毒塔",cost:150,range:100,damage:5,cooldown:25,color:'#76ff03',size:15,upgradeCost:70,dmgUp:3,rangeUp:8,secretBonus:3,evolveName:'剧毒之塔',evolveDesc:'毒伤翻倍',evolveEffect:function(t){t.poisonDmgMult=2;t.poisonDuration=300},poisonDmg:3,poisonDuration:180},
+    aoe:{name:"榴弹塔",cost:200,range:70,damage:35,cooldown:80,color:'#ff6d00',size:18,upgradeCost:90,dmgUp:12,rangeUp:5,secretBonus:15,evolveName:'爆破专家',evolveDesc:'溅射80px',evolveEffect:function(t){t.splashRadius=80},splashRadius:50,splashDmgPct:0.5},
+    goldTower:{name:"金币塔",cost:180,range:0,damage:0,cooldown:180,color:'#ffd600',size:15,upgradeCost:80,noAttack:true,evolveName:'金库',evolveDesc:'产10金/次',evolveEffect:function(t){t.goldPerTick=10},goldPerTick:5},
+    wall:{name:"路障",cost:30,range:0,damage:0,cooldown:0,color:'#795548',size:12,upgradeCost:0,isWall:true,evolveName:'',evolveDesc:'',evolveEffect:function(t){}},
+    lightning:{name:"闪电塔",cost:180,range:100,damage:15,cooldown:50,color:'#ffeb3b',size:15,upgradeCost:70,dmgUp:5,rangeUp:10,secretBonus:8,evolveName:'雷霆之塔',evolveDesc:'连锁5个',evolveEffect:function(t){t.chainCount=5},chainCount:3},
+    missile:{name:"导弹塔",cost:250,range:200,damage:80,cooldown:120,color:'#f44336',size:20,upgradeCost:100,dmgUp:25,rangeUp:10,secretBonus:30,evolveName:'核弹发射井',evolveDesc:'溅射100px',evolveEffect:function(t){t.splashRadius=100;t.splashDmgPct=0.8},splashRadius:40,splashDmgPct:0.5},
+    laser:{name:"激光塔",cost:200,range:120,damage:20,cooldown:10,color:'#e91e63',size:15,upgradeCost:80,dmgUp:8,rangeUp:5,secretBonus:10,evolveName:'等离子炮',evolveDesc:'持续伤害',evolveEffect:function(t){t.laserBurn=true}},
+    summon:{name:"召唤塔",cost:150,range:0,damage:0,cooldown:200,color:'#9c27b0',size:15,upgradeCost:60,noAttack:true,evolveName:'军团召唤',evolveDesc:'召唤3个小兵',evolveEffect:function(t){t.summonCount=3},summonCount:1},
+    slow:{name:"减速光环",cost:200,range:80,damage:0,cooldown:0,color:'#3f51b5',size:18,upgradeCost:80,noAttack:true,slowAura:0.7,evolveName:'冰冻光环',evolveDesc:'减速50%',evolveEffect:function(t){t.slowAura=0.5}},
+    charm:{name:"魅惑塔",cost:220,range:100,damage:0,cooldown:150,color:'#e91e63',size:15,upgradeCost:80,noAttack:true,evolveName:'精神控制',evolveDesc:'魅惑2个',evolveEffect:function(t){t.charmCount=2},charmCount:1},
+    teleport:{name:"传送塔",cost:200,range:100,damage:0,cooldown:200,color:'#00bcd4',size:15,upgradeCost:80,noAttack:true,evolveName:'时空裂隙',evolveDesc:'传送2个',evolveEffect:function(t){t.teleportCount=2},teleportCount:1},
+    exp:{name:"经验塔",cost:150,range:80,damage:0,cooldown:0,color:'#8bc34a',size:15,upgradeCost:50,noAttack:true,expBoost:2,evolveName:'大师之塔',evolveDesc:'经验3倍',evolveEffect:function(t){t.expBoost=3}}
+};
+
+// ==================== 敌人类型 ====================
+const ENEMY_TYPES = [
+    {type:'normal',health:30,speed:1,color:'#9b59b6',bounty:10,size:15,minWave:1,name:'普通敌人'},
+    {type:'medium',health:60,speed:0.7,color:'#f39c12',bounty:20,size:20,minWave:3,name:'中型敌人'},
+    {type:'heavy',health:100,speed:0.5,color:'#c0392b',bounty:30,size:25,minWave:5,name:'重型敌人'},
+    {type:'flyer',health:40,speed:1.5,color:'#e0f7fa',bounty:25,size:14,minWave:4,flying:true,name:'飞行敌人'},
+    {type:'stealth',health:50,speed:0.8,color:'#90a4ae',bounty:35,size:16,minWave:6,stealth:true,name:'隐身敌人'},
+    {type:'healer',health:70,speed:0.6,color:'#c8e6c9',bounty:40,size:18,minWave:8,healer:true,name:'治疗敌人'},
+    {type:'boss',health:300,speed:0.3,color:'#b71c1c',bounty:200,size:32,minWave:10,boss:true,name:'Boss'},
+    {type:'splitter',health:50,speed:0.7,color:'#ff9800',bounty:15,size:16,minWave:5,splitter:true,name:'分裂敌人'},
+    {type:'shielded',health:40,speed:0.6,color:'#607d8b',bounty:20,size:18,minWave:4,shielded:true,shield:30,name:'护盾敌人'},
+    {type:'thief',health:45,speed:1.2,color:'#212121',bounty:10,size:14,minWave:3,thief:true,name:'偷钱敌人'},
+    {type:'teleporter',health:35,speed:0.9,color:'#e040fb',bounty:20,size:15,minWave:6,teleporter:true,name:'瞬移敌人'},
+    {type:'reflect',health:50,speed:0.7,color:'#ff5722',bounty:25,size:16,minWave:5,reflect:true,name:'反弹敌人'},
+    {type:'speeder',health:35,speed:1.3,color:'#ffeb3b',bounty:20,size:14,minWave:4,speeder:true,name:'加速敌人'},
+    {type:'burrower',health:45,speed:0.8,color:'#795548',bounty:20,size:16,minWave:7,burrower:true,name:'钻地敌人'},
+    {type:'dmgAura',health:60,speed:0.5,color:'#ff1744',bounty:30,size:20,minWave:8,dmgAura:true,name:'反伤光环'},
+    {type:'exploder',health:40,speed:0.9,color:'#ff6d00',bounty:15,size:15,minWave:6,exploder:true,name:'自爆敌人'},
+    {type:'drainer',health:50,speed:0.7,color:'#9c27b0',bounty:25,size:16,minWave:5,drainer:true,name:'吸血敌人'},
+    {type:'immune',health:55,speed:0.8,color:'#00bcd4',bounty:20,size:15,minWave:4,immune:true,name:'免疫减速'},
+    {type:'mirror',health:45,speed:0.7,color:'#e0e0e0',bounty:30,size:16,minWave:7,mirror:true,name:'镜像敌人'}
+];
+
+// ==================== 其他数据 ====================
+const DAILY_TASK_POOL = [
+    {id:'kill30',desc:'单局击杀30个敌人',check:function(s){return s.sessionKills>=30},reward:{gold:80}},
+    {id:'build3',desc:'单局建造3座炮塔',check:function(s){return s.sessionBuilds>=3},reward:{gold:80}},
+    {id:'wave5',desc:'单局通过5波',check:function(s){return s.sessionMaxWave>=5},reward:{gold:100}},
+    {id:'gacha1',desc:'抽奖1次',check:function(s){return s.sessionGacha>=1},reward:{gold:60}},
+    {id:'secret1',desc:'进行1次秘密升级',check:function(s){return s.sessionSecretUpgrade>=1},reward:{gold:100,secretCoin:1}},
+    {id:'skill1',desc:'装配1张技能牌',check:function(s){return s.sessionSkillApply>=1},reward:{gold:80}},
+    {id:'perfect3',desc:'前3波不掉血',check:function(s){return s.sessionPerfect3},reward:{gold:120}},
+    {id:'kill50',desc:'单局击杀50个敌人',check:function(s){return s.sessionKills>=50},reward:{gold:150}},
+    {id:'earn300',desc:'单局获得300金币',check:function(s){return s.sessionGoldEarned>=300},reward:{gold:100}},
+    {id:'checkin_done',desc:'今日已签到',check:function(s){return s.todayCheckedIn},reward:{gold:50}}
+];
+const SKIN_SHOP = [
+    {id:'skin_default',name:'默认',color:null,cost:0},{id:'skin_red',name:'赤红',color:'#ff1744',cost:300},{id:'skin_gold',name:'黄金',color:'#ffd700',cost:300},{id:'skin_purple',name:'暗紫',color:'#d500f9',cost:300},{id:'skin_cyan',name:'青蓝',color:'#00e5ff',cost:300},{id:'skin_white',name:'纯白',color:'#ffffff',cost:300},{id:'skin_pink',name:'樱花粉',color:'#ff80ab',cost:300},{id:'skin_lime',name:'荧光绿',color:'#76ff03',cost:300},{id:'skin_orange',name:'烈焰橙',color:'#ff6d00',cost:300},{id:'skin_teal',name:'青瓷',color:'#009688',cost:300},{id:'skin_navy',name:'海军蓝',color:'#1565c0',cost:300},{id:'skin_crimson',name:'深红',color:'#b71c1c',cost:300},{id:'skin_amber',name:'琥珀',color:'#ffab00',cost:300},{id:'skin_silver',name:'白银',color:'#bdbdbd',cost:300},{id:'skin_neon',name:'霓虹紫',color:'#e040fb',cost:300},{id:'skin_camo',name:'迷彩绿',color:'#558b2f',cost:300}
+];
+const TALENTS = [
+    {id:'t1',name:'金币加成',desc:'所有金币+10%',cost:500,maxLevel:5,effect:function(lv){talentBonuses.goldMult=1+lv*0.1}},
+    {id:'t2',name:'伤害加成',desc:'所有伤害+5%',cost:800,maxLevel:5,effect:function(lv){talentBonuses.dmgMult=1+lv*0.05}},
+    {id:'t3',name:'攻速加成',desc:'所有攻速+8%',cost:600,maxLevel:5,effect:function(lv){talentBonuses.speedMult=1+lv*0.08}},
+    {id:'t4',name:'射程加成',desc:'所有射程+6%',cost:400,maxLevel:5,effect:function(lv){talentBonuses.rangeMult=1+lv*0.06}},
+    {id:'t5',name:'额外生命',desc:'生命上限+2',cost:1000,maxLevel:3,effect:function(lv){talentBonuses.extraLives=lv*2}}
+];
+const RANDOM_EVENTS = [
+    {name:'双倍金币',desc:'10秒内所有金币翻倍',effect:function(){talentBonuses.goldMult*=2;setTimeout(function(){talentBonuses.goldMult/=2},10000)}},
+    {name:'全屏冰冻',desc:'所有敌人冻结5秒',effect:function(){for(var i=0;i<game.enemies.length;i++){game.enemies[i].frozen=true;game.enemies[i].frozenTime=300}}},
+    {name:'空降Boss',desc:'突然出现一个Boss',effect:function(){spawnEnemy(ENEMY_TYPES.find(function(e){return e.type==='boss'}))}},
+    {name:'炮塔强化',desc:'随机炮塔伤害翻倍10秒',effect:function(){if(game.towers.length>0){var tr=game.towers[Math.floor(Math.random()*game.towers.length)];tr.damageMultiplier=(tr.damageMultiplier||1)*2;setTimeout(function(){tr.damageMultiplier/=2},10000)}}},
+    {name:'敌人加速',desc:'所有敌人加速30%',effect:function(){for(var i=0;i<game.enemies.length;i++){game.enemies[i].speed*=1.3}}},
+    {name:'金币雨',desc:'掉落随机金币',effect:function(){for(var j=0;j<5;j++){game.gold+=20}updateUI()}}
+];
+const ENCYCLOPEDIA = ENEMY_TYPES.map(function(e){return {type:e.type,name:e.name||e.type,color:e.color,killed:false}});
+
+// ==================== 数据加载 ====================
+const savedData = JSON.parse(localStorage.getItem('tdData')) || {gold:100,secretCoin:0,score:0,ownedCards:[],lastCheckin:null,checkinStreak:0,customMaps:[],level:1,ownedSkins:['skin_default'],equippedSkin:'skin_default',talents:{},encyclopediaKilled:[],highScore:0,highWave:0,lastOnline:Date.now(),seasonLevel:0,seasonExp:0};
+const savedAchievements = JSON.parse(localStorage.getItem('tdAch')) || {unlocked:{},stats:{totalKills:0,totalTowersBuilt:0,totalSecretUpgrades:0,totalGachaSpent:0,totalGoldEarned:0,totalScoreEarned:0,uniqueCardsCollected:0,consecutiveGachaFail:0,maxCheckinStreak:0,customMapWavesCleared:0,waveReached:0},session:{towersBuiltThisGame:0,hasAllThreeTypes:false,perfectFirst5Waves:true,startedWithCustomMap:false}};
+const savedDailyTasks = JSON.parse(localStorage.getItem('tdDT')) || {date:'',tasks:[],completed:{}};
+
+let talentBonuses = {goldMult:1,dmgMult:1,speedMult:1,rangeMult:1,extraLives:0};
+const typeSkinMap = {};
+const floatingTexts = [];
+let comboCount = 0, comboTimer = 0, eventTriggeredWave = 0;
+const dailySession = {sessionKills:0,sessionBuilds:0,sessionMaxWave:0,sessionGacha:0,sessionSecretUpgrade:0,sessionSkillApply:0,sessionPerfect3:true,sessionGoldEarned:0,todayCheckedIn:false};
+
+Object.entries(savedData.talents||{}).forEach(function(e){var t=TALENTS.find(function(x){return x.id===e[0]});if(t)t.effect(e[1])});
+(savedData.encyclopediaKilled||[]).forEach(function(t){var e=ENCYCLOPEDIA.find(function(x){return x.type===t});if(e)e.killed=true});
+
+const game = {canvas:document.getElementById('game-canvas'),ctx:document.getElementById('game-canvas').getContext('2d'),towers:[],enemies:[],projectiles:[],selectedTower:null,selectedTowerType:null,selectedPosition:null,lives:10,gold:savedData.gold,secretCoin:savedData.secretCoin,score:savedData.score,ownedCards:savedData.ownedCards||[],lastCheckin:savedData.lastCheckin,checkinStreak:savedData.checkinStreak||0,level:savedData.level||1,wave:1,running:false,spawnInterval:null,path:[],customMaps:savedData.customMaps||[],damageTakenThisGame:false,ownedSkins:savedData.ownedSkins||['skin_default'],equippedSkin:savedData.equippedSkin||'skin_default',seasonLevel:savedData.seasonLevel||0,seasonExp:savedData.seasonExp||0};
+const mapEditor = {canvas:document.getElementById('map-editor-canvas'),ctx:document.getElementById('map-editor-canvas').getContext('2d'),pathPoints:[],isActive:false};
+
+function distance(p1,p2){var dx=p1.x-p2.x,dy=p1.y-p2.y;return Math.sqrt(dx*dx+dy*dy)}
+function distanceToSegment(p,a,b){var A=p.x-a.x,B=p.y-a.y,C=b.x-a.x,D=b.y-a.y,dot=A*C+B*D,len=C*C+D*D,t=-1;if(len)t=dot/len;var xx,yy;if(t<0){xx=a.x;yy=a.y}else if(t>1){xx=b.x;yy=b.y}else{xx=a.x+t*C;yy=a.y+t*D}return Math.sqrt((p.x-xx)*(p.x-xx)+(p.y-yy)*(p.y-yy))}
+function saveAll(){var d={gold:game.gold,secretCoin:game.secretCoin,score:game.score,ownedCards:game.ownedCards,lastCheckin:game.lastCheckin,checkinStreak:game.checkinStreak,customMaps:game.customMaps,level:game.level,ownedSkins:game.ownedSkins,equippedSkin:game.equippedSkin,talents:savedData.talents,encyclopediaKilled:ENCYCLOPEDIA.filter(function(e){return e.killed}).map(function(e){return e.type}),highScore:Math.max(savedData.highScore||0,game.score),highWave:Math.max(savedData.highWave||0,game.wave),lastOnline:Date.now(),seasonLevel:game.seasonLevel,seasonExp:game.seasonExp};localStorage.setItem('tdData',JSON.stringify(d));localStorage.setItem('tdAch',JSON.stringify(savedAchievements));localStorage.setItem('tdDT',JSON.stringify(savedDailyTasks))}
+function updateUI(){document.getElementById('lives').textContent=game.lives;document.getElementById('gold').textContent=game.gold;document.getElementById('secret-coin').textContent=game.secretCoin;document.getElementById('score').textContent=game.score;document.getElementById('wave').textContent=game.wave}
+function updateMenuUI(){document.getElementById('menu-gold').textContent=game.gold;document.getElementById('menu-secret-coin').textContent=game.secretCoin;document.getElementById('menu-score').textContent=game.score;document.getElementById('menu-level').textContent=game.level}
+function updateShopUI(){document.getElementById('shop-level').textContent=game.level;var b=document.getElementById('level-up-btn');if(game.level>=10){b.disabled=true;b.textContent='已满级'}else{b.disabled=false;b.textContent='升级(1万金)'}}
+function updateFloatingTexts(){for(var i=floatingTexts.length-1;i>=0;i--){floatingTexts[i].life--;floatingTexts[i].y-=1;if(floatingTexts[i].life<=0)floatingTexts.splice(i,1)}}
+function drawFloatingTexts(){for(var i=0;i<floatingTexts.length;i++){var f=floatingTexts[i];game.ctx.fillStyle=f.color;game.ctx.font='bold 14px Arial';game.ctx.textAlign='center';game.ctx.fillText(f.text,f.x,f.y)}}
+function flashScreen(){sfxCritical();var f=document.createElement('div');f.className='screen-flash';f.style.background='rgba(255,0,0,0.2)';document.body.appendChild(f);setTimeout(function(){f.remove()},200)}
+function showCombo(n){var c=document.createElement('div');c.className='combo-text';c.textContent='Combo x'+n+'!';document.body.appendChild(c);setTimeout(function(){c.remove()},1000)}
+function showBossIntro(){sfxBossIntro();var b=document.createElement('div');b.className='boss-border';document.body.appendChild(b);setTimeout(function(){b.remove()},2000)}
+function triggerRandomEvent(){var e=RANDOM_EVENTS[Math.floor(Math.random()*RANDOM_EVENTS.length)];e.effect();var p=document.createElement('div');p.className='event-popup';p.textContent='⚡ '+e.name+' - '+e.desc;document.body.appendChild(p);setTimeout(function(){p.remove()},3000)}
+function renderTalentPanel(){document.getElementById('talent-score').textContent=game.score;var c=document.getElementById('talent-list'),h='';for(var i=0;i<TALENTS.length;i++){var t=TALENTS[i],lv=savedData.talents[t.id]||0,m=lv>=t.maxLevel,cost=t.cost*(lv+1);h+='<div class="talent-item"><div><strong>'+t.name+'</strong><br><small>'+t.desc+' ('+lv+'/'+t.maxLevel+')</small></div><button class="buy-btn" '+(m?'disabled':'')+' onclick="buyTalent(\''+t.id+'\')">'+(m?'已满':cost+'积分')+'</button></div>'}c.innerHTML=h}
+function buyTalent(tid){var t=TALENTS.find(function(x){return x.id===tid});if(!t)return;var lv=savedData.talents[tid]||0;if(lv>=t.maxLevel){alert('已满级');return}var cost=t.cost*(lv+1);if(game.score<cost){alert('积分不足');return}game.score-=cost;savedData.talents[tid]=lv+1;t.effect(lv+1);saveAll();updateUI();updateMenuUI();renderTalentPanel()}
+function renderEncyclopedia(){var c=document.getElementById('encyclopedia-list'),h='';for(var i=0;i<ENCYCLOPEDIA.length;i++){var e=ENCYCLOPEDIA[i];h+='<div style="display:inline-block;margin:5px;padding:8px;background:#333;border-radius:5px;text-align:center;width:80px;"><div style="width:30px;height:30px;border-radius:50%;background:'+(e.killed?e.color:'#555')+';margin:0 auto 4px;"></div><div style="font-size:.6rem;">'+e.name+'</div><div>'+ (e.killed?'✅':'🔒')+'</div></div>'}c.innerHTML=h||'<p>暂无</p>';if(ENCYCLOPEDIA.filter(function(e){return e.killed}).length===ENCYCLOPEDIA.length&&!savedAchievements.unlocked.encyclopedia_done){savedAchievements.unlocked.encyclopedia_done=true;game.gold+=500;saveAll();updateUI()}}
+function renderRanking(){document.getElementById('ranking-list').innerHTML='<div style="font-size:1.1rem;margin:12px;">🏆最高分:<span class="gold-coin">'+(savedData.highScore||0)+'</span></div><div style="font-size:1.1rem;margin:12px;">🌊最高波数:<span class="gold-coin">'+(savedData.highWave||0)+'</span></div><div style="font-size:1.1rem;margin:12px;">💀总击杀:<span class="gold-coin">'+savedAchievements.stats.totalKills+'</span></div><div style="font-size:1.1rem;margin:12px;">🏗️总建造:<span class="gold-coin">'+savedAchievements.stats.totalTowersBuilt+'</span></div>'}
+function renderSeason(){var c=document.getElementById('season-list');c.innerHTML='<div style="font-size:1.1rem;margin:12px;">📅赛季等级:<span class="gold-coin">'+game.seasonLevel+'</span></div><div style="font-size:1.1rem;margin:12px;">⭐赛季经验:<span class="gold-coin">'+game.seasonExp+'</span>/'+(game.seasonLevel*100+100)+'</div><p style="color:#aaa;">每波结束获得10赛季经验</p>'}
+function checkOfflineReward(){var n=Date.now(),last=savedData.lastOnline||n,el=Math.floor((n-last)/1000);if(el<60)return;var g=Math.floor(el/60)*10;document.getElementById('offline-time').textContent='离线:'+Math.floor(el/60)+'分钟';document.getElementById('offline-gold').textContent='+'+g+'金币';document.getElementById('offline-popup').style.display='block';document.getElementById('close-offline').onclick=function(){game.gold+=g;document.getElementById('offline-popup').style.display='none';saveAll();updateUI();updateMenuUI()}}
+function payInterest(){var i=Math.floor(game.gold*0.1);if(i>0){game.gold+=i;savedAchievements.stats.totalGoldEarned+=i}}
+function autoSave(){saveAll()}
+function renderSynthesize(){var c=document.getElementById('synthesize-list'),counts={};for(var i=0;i<game.ownedCards.length;i++){var cd=game.ownedCards[i];counts[cd]=(counts[cd]||0)+1}var h='';for(var cid in counts){if(counts[cid]>=3)h+='<div class="shop-item"><span>'+(SKILL_CARDS[cid]?SKILL_CARDS[cid].name:cid)+' ×'+counts[cid]+'</span><button class="buy-btn" onclick="synthesize(\''+cid+'\')">合成(3张)</button></div>'}c.innerHTML=h||'<p style="color:#aaa;">需要3张相同技能牌</p>'}
+function synthesize(cid){for(var i=0;i<3;i++){var idx=game.ownedCards.indexOf(cid);if(idx===-1)return;game.ownedCards.splice(idx,1)}var ids=Object.keys(SKILL_CARDS),nc=ids[Math.floor(Math.random()*ids.length)];game.ownedCards.push(nc);updateUniqueCards();saveAll();renderSynthesize();alert('合成成功:'+SKILL_CARDS[nc].name)}
+function updateUniqueCards(){var c=0;Object.keys(SKILL_CARDS).forEach(function(id){if(game.ownedCards.indexOf(id)!==-1)c++});savedAchievements.stats.uniqueCardsCollected=Math.max(savedAchievements.stats.uniqueCardsCollected,c)}
+function getTowerColor(t){var s=typeSkinMap[t.type];if(s){var sk=SKIN_SHOP.find(function(x){return x.id===s});if(sk&&sk.color)return sk.color}var sk=SKIN_SHOP.find(function(x){return x.id===game.equippedSkin});return sk&&sk.color?sk.color:TOWER_TYPES[t.type]?TOWER_TYPES[t.type].color:'#888'}
+function showPaintPanel(t){var owned=game.ownedSkins.filter(function(s){return s!=='skin_default'});if(!owned.length){alert('请先购买皮肤');return}var h='<div style="color:#fff;">选择染色</div>';for(var i=0;i<owned.length;i++){var s=SKIN_SHOP.find(function(x){return x.id===owned[i]});h+='<span style="display:inline-block;margin:3px;padding:5px;cursor:pointer;border:2px solid #fff;border-radius:4px;color:#fff;background:'+(s?s.color:'#888')+';" onclick="window.__paint(\''+t.type+'\',\''+owned[i]+'\')">'+(s?s.name:owned[i])+'</span>'}var p=document.createElement('div');p.style.cssText='position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#333;padding:12px;border-radius:6px;z-index:200;';p.innerHTML=h+'<br><button onclick="this.parentElement.remove()">取消</button>';document.body.appendChild(p)}
+window.__paint=function(t,s){typeSkinMap[t]=s;var ds=document.querySelectorAll('body>div');for(var i=0;i<ds.length;i++){if(ds[i].style&&ds[i].style.zIndex==='200')ds[i].remove()}saveAll();selectTower(game.selectedTower)}
+function checkAchievements(){var n=[];Object.keys(ACHIEVEMENTS).forEach(function(id){var a=ACHIEVEMENTS[id];if(savedAchievements.unlocked[id])return;if(a.check(savedAchievements.stats,savedAchievements.session,game)){savedAchievements.unlocked[id]=true;n.push(a);if(a.reward.gold)game.gold+=a.reward.gold;if(a.reward.secretCoin)game.secretCoin+=a.reward.secretCoin;if(a.reward.card&&game.ownedCards.indexOf(a.reward.card)===-1)game.ownedCards.push(a.reward.card)}});if(n.length){saveAll();updateUI();n.forEach(function(a){showToast(a)})}}
+function showToast(a){var t=document.getElementById('achievement-toast');t.querySelector('.achieve-icon').textContent=a.icon;t.querySelector('.achieve-name').textContent=a.name;var r=[];if(a.reward.gold)r.push('+'+a.reward.gold+'金');if(a.reward.secretCoin)r.push('+'+a.reward.secretCoin+'秘币');t.querySelector('.achieve-reward').textContent=r.join(' ');t.style.display='block';setTimeout(function(){t.style.display='none'},3000)}
+function renderAchievements(){var cats={};Object.keys(ACHIEVEMENTS).forEach(function(id){var a=ACHIEVEMENTS[id];if(!cats[a.category])cats[a.category]=[];cats[a.category].push(a)});var h='';Object.keys(cats).forEach(function(cat){h+='<div class="achievement-category"><h4>'+cat+'</h4>';cats[cat].forEach(function(a){var u=!!savedAchievements.unlocked[a.id],p=a.getProgress(savedAchievements.stats,savedAchievements.session,game),r=[];if(a.reward.gold)r.push(a.reward.gold+'金');if(a.reward.secretCoin)r.push(a.reward.secretCoin+'秘币');h+='<div class="achievement-item '+(u?'unlocked':'locked')+'"><div><strong>'+a.icon+a.name+'</strong><br><small>'+a.desc+'</small><br><small style="color:#f39c12;">'+p+'</small></div><div>'+(u?'✅':'🔒')+'</div><div style="color:#2ecc71;">'+r.join('<br>')+'</div></div>'});h+='</div>'});document.getElementById('achievements-list').innerHTML=h;document.getElementById('achieve-summary').textContent='已解锁:'+Object.keys(savedAchievements.unlocked).length+'/20'}
+function initDailyTasks(){var t=new Date().toDateString();if(savedDailyTasks.date!==t){var p=DAILY_TASK_POOL.slice().sort(function(){return Math.random()-0.5}).slice(0,3);savedDailyTasks.date=t;savedDailyTasks.tasks=p.map(function(x){return x.id});savedDailyTasks.completed={}}dailySession.todayCheckedIn=(game.lastCheckin&&new Date(game.lastCheckin).toDateString()===t)}
+function renderDailyTasks(){initDailyTasks();var c=document.getElementById('daily-tasks-list'),h='';savedDailyTasks.tasks.forEach(function(tid){var t=DAILY_TASK_POOL.find(function(x){return x.id===tid});if(!t)return;var d=!!savedDailyTasks.completed[tid],m=d||t.check(dailySession),r=[];if(t.reward.gold)r.push(t.reward.gold+'金');if(t.reward.secretCoin)r.push(t.reward.secretCoin+'秘币');h+='<div class="task-item '+(d?'completed':'')+'"><div><strong>'+t.desc+'</strong></div><div style="color:#2ecc71;">'+r.join(',')+'</div><div>'+(d?'✅':m?'可领':'进行中')+'</div>'+((!d&&m)?'<button class="buy-btn claim-task" data-tid="'+tid+'">领取</button>':'')+'</div>'});c.innerHTML=h||'<p>暂无</p>';document.querySelectorAll('.claim-task').forEach(function(b){b.addEventListener('click',function(){claimTask(this.dataset.tid)})})}
+function claimTask(tid){if(savedDailyTasks.completed[tid])return;var t=DAILY_TASK_POOL.find(function(x){return x.id===tid});if(!t||!t.check(dailySession))return;savedDailyTasks.completed[tid]=true;if(t.reward.gold)game.gold+=t.reward.gold;if(t.reward.secretCoin)game.secretCoin+=t.reward.secretCoin;saveAll();updateUI();renderDailyTasks();alert('已领取')}
+function renderSkinShop(){var c=document.getElementById('skin-list'),h='';SKIN_SHOP.forEach(function(s){var o=game.ownedSkins.indexOf(s.id)!==-1,p=s.color?'<span class="skin-color-preview" style="background:'+s.color+';"></span>':'<span class="skin-color-preview" style="background:conic-gradient(red,yellow,green,blue,red);"></span>';h+='<div class="skin-item"><div>'+p+'<strong>'+s.name+'</strong></div><div>'+(o?'<button class="buy-btn equip-skin" data-sid="'+s.id+'">装备</button>':'<button class="buy-btn buy-skin" data-sid="'+s.id+'">购买(300金)</button>')+'</div></div>'});c.innerHTML=h;document.querySelectorAll('.buy-skin').forEach(function(b){b.addEventListener('click',function(){buySkin(this.dataset.sid)})});document.querySelectorAll('.equip-skin').forEach(function(b){b.addEventListener('click',function(){equipSkin(this.dataset.sid)})})}
+function buySkin(sid){if(game.gold<300){alert('金币不足');return}game.gold-=300;game.ownedSkins.push(sid);saveAll();updateUI();renderSkinShop()}
+function equipSkin(sid){game.equippedSkin=sid;saveAll();renderSkinShop()}
+function generateRandomMap(){var p=[],cw=600,ch=400;p.push({x:-20,y:ch/2});var n=Math.floor(Math.random()*4)+3,l=50;for(var i=0;i<n;i++){l+=Math.floor(Math.random()*100)+50;if(l>cw-100)l=cw-100;p.push({x:l,y:Math.floor(Math.random()*(ch-100))+50})}p.push({x:cw+20,y:ch/2});return p}
+function initGame(){game.towers=[];game.enemies=[];game.projectiles=[];game.selectedTower=null;game.selectedTowerType=null;game.lives=10+talentBonuses.extraLives;game.wave=1;game.damageTakenThisGame=false;savedAchievements.session.towersBuiltThisGame=0;savedAchievements.session.hasAllThreeTypes=false;savedAchievements.session.perfectFirst5Waves=true;dailySession.sessionKills=0;dailySession.sessionBuilds=0;dailySession.sessionMaxWave=0;dailySession.sessionGacha=0;dailySession.sessionSecretUpgrade=0;dailySession.sessionSkillApply=0;dailySession.sessionPerfect3=true;dailySession.sessionGoldEarned=0;comboCount=0;comboTimer=0;eventTriggeredWave=0;floatingTexts.length=0;if(game.spawnInterval){clearInterval(game.spawnInterval);game.spawnInterval=null}updateUI();startWave();game.running=true;gameLoop()}
+function gameLoop(){if(!game.running)return;game.ctx.clearRect(0,0,600,400);drawPath();updateTowers();updateEnemies();updateProjectiles();updateFloatingTexts();drawFloatingTexts();if(game.selectedTowerType&&game.selectedPosition)drawPreview(game.selectedTowerType,game.selectedPosition.x,game.selectedPosition.y);comboTimer--;if(comboTimer<=0)comboCount=0;if(game.lives<=0){endGame();return}requestAnimationFrame(gameLoop)}
+function drawPreview(t,x,y){var tp=TOWER_TYPES[t];game.ctx.fillStyle=(tp?tp.color:'#888')+'80';game.ctx.beginPath();game.ctx.arc(x,y,tp?tp.size:15,0,Math.PI*2);game.ctx.fill()}
+function drawPath(){game.ctx.strokeStyle='#7f8c8d';game.ctx.lineWidth=30;game.ctx.beginPath();game.ctx.moveTo(game.path[0].x,game.path[0].y);for(var i=1;i<game.path.length;i++)game.ctx.lineTo(game.path[i].x,game.path[i].y);game.ctx.stroke()}
+function drawTower(t){var tp=TOWER_TYPES[t.type];if(!tp)return;var col=getTowerColor(t);if(t.secretUpgraded){game.ctx.strokeStyle='#9b59b6';game.ctx.lineWidth=3;game.ctx.beginPath();game.ctx.arc(t.x,t.y,tp.size+4,0,Math.PI*2);game.ctx.stroke()}if(t.evolved){game.ctx.strokeStyle='#ff6f00';game.ctx.lineWidth=2;game.ctx.setLineDash([3,3]);game.ctx.beginPath();game.ctx.arc(t.x,t.y,tp.size+8,0,Math.PI*2);game.ctx.stroke();game.ctx.setLineDash([])}if(t.activeSkill){game.ctx.fillStyle='#f1c40f';game.ctx.beginPath();game.ctx.arc(t.x+tp.size,t.y+tp.size+8,5,0,Math.PI*2);game.ctx.fill()}game.ctx.fillStyle=col;game.ctx.beginPath();game.ctx.arc(t.x,t.y,tp.size,0,Math.PI*2);game.ctx.fill();game.ctx.fillStyle='#ecf0f1';game.ctx.beginPath();game.ctx.arc(t.x,t.y,tp.size/2,0,Math.PI*2);game.ctx.fill();if(t.secretUpgraded){game.ctx.fillStyle='#9b59b6';game.ctx.font='bold 8px Arial';game.ctx.textAlign='center';game.ctx.fillText('秘',t.x,t.y+tp.size+14)}if(t.evolved){game.ctx.fillStyle='#ff6f00';game.ctx.font='bold 7px Arial';game.ctx.textAlign='center';game.ctx.fillText('★',t.x,t.y-tp.size-5)}}
+function updateTowers(){game.towers.forEach(function(t){drawTower(t);var tp=TOWER_TYPES[t.type];if(!tp||tp.isWall)return;if(tp.noAttack){if(tp.slowAura){for(var i=0;i<game.enemies.length;i++){if(distance(t,game.enemies[i])<=tp.range)game.enemies[i].speed=Math.min(game.enemies[i].speed,game.enemies[i]._origSpeed||game.enemies[i].speed)*tp.slowAura}}if(tp.summonCount&&t.cooldown<=0){for(var s=0;s<(t.summonCount||1);s++){game.enemies.push({x:t.x+Math.random()*40-20,y:t.y+Math.random()*40-20,health:20,maxHealth:20,speed:-0.5,color:'#9c27b0',bounty:0,size:8,pathIndex:0,_type:'summon',summoned:true})}t.cooldown=tp.cooldown;sfxClick()}if(tp.charmCount&&t.cooldown<=0){var charmed=0;for(var j=0;j<game.enemies.length&&charmed<(t.charmCount||1);j++){if(!game.enemies[j].boss&&!game.enemies[j].charmed&&distance(t,game.enemies[j])<=tp.range){game.enemies[j].charmed=true;game.enemies[j].speed*=-1;charmed++;sfxCharm()}}t.cooldown=tp.cooldown}if(tp.teleportCount&&t.cooldown<=0){var teled=0;for(var k=0;k<game.enemies.length&&teled<(t.teleportCount||1);k++){if(!game.enemies[k].boss&&distance(t,game.enemies[k])<=tp.range){game.enemies[k].x=game.path[0].x;game.enemies[k].y=game.path[0].y;game.enemies[k].pathIndex=0;teled++;sfxTeleport()}}t.cooldown=tp.cooldown}if(tp.expBoost){for(var e=0;e<game.towers.length;e++){if(game.towers[e]!==t&&distance(t,game.towers[e])<=tp.range)game.towers[e].expBoost=tp.expBoost}}if(tp.goldPerTick||t.goldPerTick){if(t.cooldown<=0){game.gold+=Math.round((t.goldPerTick||tp.goldPerTick||5)*talentBonuses.goldMult);savedAchievements.stats.totalGoldEarned+=t.goldPerTick||tp.goldPerTick||5;t.cooldown=180;updateUI()}else t.cooldown--}return}var cd=tp.cooldown;if(t.fireRateMultiplier)cd=Math.round(cd*t.fireRateMultiplier/talentBonuses.speedMult);if(t.cooldown<=0){var target=findTarget(t);if(target){shoot(t,target);t.cooldown=cd}}else t.cooldown--})}
+function findTarget(t){var tp=TOWER_TYPES[t.type];if(!tp)return null;var r=tp.range*(t.rangeMultiplier||1)*talentBonuses.rangeMult;for(var i=0;i<game.enemies.length;i++){var e=game.enemies[i];if(e.stealthed||e.summoned)continue;if(e.flying&&t.type!=='sniper'&&t.type!=='ice')continue;if(distance(t,e)<=r)return e}return null}
+function shoot(t,target){var tp=TOWER_TYPES[t.type];var d=tp.damage+(t.level-1)*(tp.dmgUp||0);if(t.secretUpgraded)d+=tp.secretBonus||0;d*=(t.damageMultiplier||1)*talentBonuses.dmgMult;sfxShoot(t.type);var p={x:t.x,y:t.y,target:target,damage:d,tower:t,splashRadius:t.splashRadius||tp.splashRadius||0,splashDmg:(t.splashRadius||tp.splashRadius)?d*(tp.splashDmgPct||0.5):0,freezeChance:t.freezeChance||tp.freezeChance||(t.hasFreeze?0.1:0),poisonDmg:(t.poisonDmgMult||1)*(tp.poisonDmg||0),poisonDuration:t.poisonDuration||tp.poisonDuration||(t.hasFire?60:0),hasCritical:t.hasCritical,hasFire:t.hasFire,chainCount:t.chainCount||tp.chainCount||0,chainDmg:tp.chainCount?d*0.6:0,laserBurn:t.laserBurn||tp.laserBurn||false};game.projectiles.push(p)}
+function updateProjectiles(){for(var i=game.projectiles.length-1;i>=0;i--){var p=game.projectiles[i],dx=p.target.x-p.x,dy=p.target.y-p.y,dist=Math.sqrt(dx*dx+dy*dy);if(dist<5){p.x=p.target.x;p.y=p.target.y}else{p.x+=dx/dist*5;p.y+=dy/dist*5}if(distance(p,p.target)<5){if(p.splashRadius>0){for(var j=0;j<game.enemies.length;j++){var e=game.enemies[j];if(distance(p.target,e)<=p.splashRadius&&e!==p.target&&!e.stealthed)e.health-=p.splashDmg}}if(p.chainCount>0){var chained=[],last=p.target;for(var c=0;c<p.chainCount;c++){var closest=null,closestDist=80;for(var k=0;k<game.enemies.length;k++){var ce=game.enemies[k];if(ce===last||chained.indexOf(ce)!==-1||ce.stealthed||ce.health<=0)continue;var cd=Math.abs(ce.x-last.x)+Math.abs(ce.y-last.y);if(cd<closestDist){closest=ce;closestDist=cd}}if(closest){chained.push(closest);closest.health-=p.chainDmg;last=closest;sfxLightning()}else break}}var dmg=p.damage;if(p.hasCritical&&Math.random()<0.1){dmg*=2;flashScreen()}if(p.target.shielded&&p.target.shield>0){p.target.shield-=dmg;if(p.target.shield<0){p.target.health+=p.target.shield;p.target.shield=0}}else p.target.health-=dmg;if(p.laserBurn){p.target.burning=true;p.target.burningTime=30;p.target.burningDamage=dmg*0.3;sfxLaser()}if(p.freezeChance&&Math.random()<p.freezeChance&&!p.target.boss&&!p.target.immune){p.target.frozen=true;p.target.frozenTime=120}if(p.poisonDmg>0&&!p.target.boss){p.target.poisoned=true;p.target.poisonDmg=p.poisonDmg;p.target.poisonTime=p.poisonDuration||180}if(p.hasFire&&Math.random()<0.2&&!p.target.boss){p.target.burning=true;p.target.burningTime=60;p.target.burningDamage=dmg*0.3}game.projectiles.splice(i,1)}else{game.ctx.strokeStyle='#f1c40f';game.ctx.lineWidth=3;game.ctx.beginPath();game.ctx.moveTo(p.x,p.y);game.ctx.lineTo(p.target.x,p.target.y);game.ctx.stroke();game.ctx.fillStyle='#f39c12';game.ctx.beginPath();game.ctx.arc(p.x,p.y,3,0,Math.PI*2);game.ctx.fill()}}}
+function updateEnemies() {
+    for (var i = game.enemies.length - 1; i >= 0; i--) {
+        var e = game.enemies[i];
+        if (e.summoned) {
+            e.x += e.speed;
+            if (e.x < 0 || e.x > 600) { game.enemies.splice(i, 1); continue; }
+        }
+        if (e.speeder) { e.speed *= 1.002; e._origSpeed = e._origSpeed || e.speed / 1.002; }
+        if (e.stealth && !e.boss) { e.stealthTimer = (e.stealthTimer || 0) + 1; e.stealthed = e.stealthTimer % 120 < 60; }
+        if (e.poisoned) { e.poisonTime--; e.health -= e.poisonDmg; if (e.poisonTime <= 0) e.poisoned = false; }
+        if (e.burning) { e.burningTime--; e.health -= e.burningDamage; if (e.burningTime <= 0) e.burning = false; }
+        if (e.healer && !e.boss) { e.healTimer = (e.healTimer || 0) + 1; if (e.healTimer % 180 === 0) { for (var j = 0; j < game.enemies.length; j++) { var oe = game.enemies[j]; if (oe !== e && distance(e, oe) <= 100) oe.health = Math.min(oe.health + 15, oe.maxHealth); } } }
+        if (e.teleporter && !e.boss) { e.teleTimer = (e.teleTimer || 0) + 1; if (e.teleTimer % 200 === 0) { e.x += 80; if (e.x > 600) e.x = 600; } }
+        if (e.burrower && !e.boss) { e.burrowTimer = (e.burrowTimer || 0) + 1; e.burrowed = e.burrowTimer % 180 < 60; }
+        if (e.dmgAura && !e.boss) { for (var d = 0; d < game.enemies.length; d++) { var ae = game.enemies[d]; if (ae !== e && distance(e, ae) <= 80) ae.dmgReduced = 0.5; } }
+        if (!e.frozen && !e.flying && !e.burrowed) { moveEnemy(e); }
+        else if (e.flying) { moveFlyingEnemy(e); }
+        else if (e.burrowed) {}
+        else { e.frozenTime--; if (e.frozenTime <= 0) e.frozen = false; }
+        if (e.pathIndex >= game.path.length - 1 || (e.flying && e.x >= 620)) {
+            if (e.thief) game.gold = Math.max(0, game.gold - 20);
+            if (e.exploder) { for (var t = 0; t < game.towers.length; t++) { if (distance(e, game.towers[t]) < 60) game.towers[t].health = (game.towers[t].health || 100) - 30; } sfxExplode(); }
+            game.lives--; game.damageTakenThisGame = true;
+            if (game.wave <= 5) savedAchievements.session.perfectFirst5Waves = false;
+            if (game.wave <= 3) dailySession.sessionPerfect3 = false;
+            game.enemies.splice(i, 1); continue;
+        }
+        if (e.health <= 0) {
+            if (e.reflect) { var ct = null, cd2 = 100; for (var rt = 0; rt < game.towers.length; rt++) { var td = Math.abs(game.towers[rt].x - e.x) + Math.abs(game.towers[rt].y - e.y); if (td < cd2) { ct = game.towers[rt]; cd2 = td; } } if (ct) ct.health = (ct.health || 100) - 10; }
+            if (e.drainer) { var dt = null, dd2 = 100; for (var dr = 0; dr < game.towers.length; dr++) { var dd = Math.abs(game.towers[dr].x - e.x) + Math.abs(game.towers[dr].y - e.y); if (dd < dd2) { dt = game.towers[dr]; dd2 = dd; } } if (dt) { dt.health = (dt.health || 100) - 5; e.health += 5; sfxDrain(); } }
+            if (e.mirror && Math.random() < 0.3) { game.enemies.push({ x: e.x + 20, y: e.y, health: e.maxHealth / 2, maxHealth: e.maxHealth / 2, speed: e.speed, color: '#e0e0e0', bounty: 0, size: e.size, pathIndex: e.pathIndex, _type: 'mirror_clone', stealthed: false }); sfxMirror(); }
+            game.gold += Math.round(e.bounty * talentBonuses.goldMult); game.score += e.bounty;
+            savedAchievements.stats.totalKills++; savedAchievements.stats.totalGoldEarned += e.bounty; savedAchievements.stats.totalScoreEarned += e.bounty;
+            dailySession.sessionKills++; dailySession.sessionGoldEarned += e.bounty;
+            sfxDeath(e.boss);
+            floatingTexts.push({ x: e.x, y: e.y, text: '+' + Math.round(e.bounty * talentBonuses.goldMult), life: 30, color: '#f1c40f' });
+            comboCount++; comboTimer = 60; if (comboCount >= 3) showCombo(comboCount);
+            var enc = ENCYCLOPEDIA.find(function(x) { return x.type === e._type; }); if (enc) enc.killed = true;
+            if (e.boss && Math.random() < 0.5) { var ids = Object.keys(SKILL_CARDS), rid = ids[Math.floor(Math.random() * ids.length)]; game.ownedCards.push(rid); updateUniqueCards(); floatingTexts.push({ x: e.x, y: e.y - 20, text: '🎁' + SKILL_CARDS[rid].name, life: 50, color: '#ff6f00' }); }
+            if (e.splitter) { for (var s = 0; s < 2; s++) { game.enemies.push({ x: e.x + Math.random() * 20 - 10, y: e.y + Math.random() * 20 - 10, health: 25, maxHealth: 25, speed: 1.2, color: '#ff9800', bounty: 5, size: 10, pathIndex: e.pathIndex, _type: 'splitter' }); } }
+            game.enemies.splice(i, 1); saveAll(); continue;
+        }
+        drawEnemy(e);
+    }
+    if (game.enemies.length === 0 && !game.spawnInterval) {
+        payInterest(); sfxGold(); autoSave(); game.wave++; game.seasonExp += 10;
+        if (game.seasonExp >= game.seasonLevel * 100 + 100) { game.seasonLevel++; game.seasonExp = 0; }
+        if (game.wave % 5 === 0 && game.wave > eventTriggeredWave) { triggerRandomEvent(); eventTriggeredWave = game.wave; }
+        if (savedAchievements.session.startedWithCustomMap) savedAchievements.stats.customMapWavesCleared++;
+        savedAchievements.stats.waveReached = Math.max(savedAchievements.stats.waveReached, game.wave);
+        dailySession.sessionMaxWave = Math.max(dailySession.sessionMaxWave, game.wave);
+        game.score += 100 * game.wave; savedAchievements.stats.totalScoreEarned += 100 * game.wave;
+        updateUI(); saveAll(); checkAchievements(); renderDailyTasks(); startWave();
+    }
+}
+
+function moveEnemy(e) {
+    var np = game.path[e.pathIndex + 1], dx = np.x - e.x, dy = np.y - e.y, dist = Math.sqrt(dx * dx + dy * dy);
+    var blocked = false;
+    for (var i = 0; i < game.towers.length; i++) { var t = game.towers[i]; if (TOWER_TYPES[t.type] && TOWER_TYPES[t.type].isWall && distance(e, t) < 30) { blocked = true; t.health = (t.health || 50) - 1; sfxWallHit(); if (t.health <= 0) game.towers.splice(i, 1); break; } }
+    if (blocked) { e.blockedTime = (e.blockedTime || 0) + 1; if (e.blockedTime > 180) e.bypassWall = true; if (!e.bypassWall) return; } else { e.blockedTime = 0; e.bypassWall = false; }
+    if (dist < e.speed) { e.x = np.x; e.y = np.y; e.pathIndex++; } else { e.x += dx / dist * e.speed; e.y += dy / dist * e.speed; }
+}
+function moveFlyingEnemy(e) { e.x += e.speed; e.y = game.path[0].y; }
+
+function drawEnemy(e) {
+    if (e.burrowed) return;
+    if (e.shielded && e.shield > 0) { game.ctx.strokeStyle = '#90caf9'; game.ctx.lineWidth = 4; game.ctx.beginPath(); game.ctx.arc(e.x, e.y, e.size + 4, 0, Math.PI * 2); game.ctx.stroke(); }
+    if (e.stealthed && !e.boss) game.ctx.globalAlpha = 0.3;
+    if (e.frozen && !e.boss && !e.immune) { game.ctx.strokeStyle = 'rgba(144,238,255,0.9)'; game.ctx.lineWidth = 3; game.ctx.beginPath(); game.ctx.arc(e.x, e.y, e.size + 6, 0, Math.PI * 2); game.ctx.stroke(); }
+    if (e.boss) { game.ctx.strokeStyle = '#ff1744'; game.ctx.lineWidth = 4; game.ctx.beginPath(); game.ctx.arc(e.x, e.y, e.size + 5, 0, Math.PI * 2); game.ctx.stroke(); }
+    if (e.dmgAura) { game.ctx.strokeStyle = '#ff1744'; game.ctx.lineWidth = 2; game.ctx.setLineDash([5, 5]); game.ctx.beginPath(); game.ctx.arc(e.x, e.y, 80, 0, Math.PI * 2); game.ctx.stroke(); game.ctx.setLineDash([]); }
+    game.ctx.fillStyle = (e.frozen && !e.boss && !e.immune) ? 'rgba(144,238,255,0.9)' : e.color;
+    game.ctx.beginPath(); game.ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2); game.ctx.fill(); game.ctx.globalAlpha = 1;
+    game.ctx.fillStyle = '#c0392b'; game.ctx.fillRect(e.x - e.size, e.y - e.size - 10, e.size * 2, 5);
+    var hw = (e.health / e.maxHealth) * e.size * 2; game.ctx.fillStyle = '#27ae60'; game.ctx.fillRect(e.x - e.size, e.y - e.size - 10, hw, 5);
+}
+
+function startWave() {
+    sfxWaveStart(game.wave);
+    var total = 5 + game.wave * 2, spawned = 0;
+    document.getElementById('wave').textContent = game.wave;
+    game.spawnInterval = setInterval(function() {
+        if (spawned >= total) { clearInterval(game.spawnInterval); game.spawnInterval = null; return; }
+        var pool = ENEMY_TYPES.filter(function(et) { return et.minWave <= game.wave; });
+        if (game.wave === 10 && spawned === 0) { spawnEnemy(ENEMY_TYPES.find(function(et) { return et.type === 'boss'; })); }
+        else if (game.wave === 20 && spawned === 0) { spawnEnemy(ENEMY_TYPES.find(function(et) { return et.type === 'boss'; })); spawnEnemy(ENEMY_TYPES.find(function(et) { return et.type === 'boss'; })); }
+        else { spawnEnemy(pool[Math.floor(Math.random() * pool.length)]); }
+        spawned++;
+    }, 1000);
+}
+
+function spawnEnemy(et) {
+    var e = { x: game.path[0].x, y: game.path[0].y, health: et.health + game.wave * 5, maxHealth: et.health + game.wave * 5, speed: et.speed, color: et.color, bounty: et.bounty + Math.floor(game.wave / 3) * 5, size: et.size, pathIndex: 0, flying: !!et.flying, stealth: !!et.stealth, stealthed: false, stealthTimer: 0, boss: !!et.boss, healer: !!et.healer, healTimer: 0, splitter: !!et.splitter, shielded: !!et.shielded, shield: et.shield || 0, thief: !!et.thief, teleporter: !!et.teleporter, reflect: !!et.reflect, speeder: !!et.speeder, _origSpeed: et.speed, burrower: !!et.burrower, burrowed: false, burrowTimer: 0, dmgAura: !!et.dmgAura, exploder: !!et.exploder, drainer: !!et.drainer, immune: !!et.immune, mirror: !!et.mirror, _type: et.type };
+    if (e.boss) { e.health += game.wave * 20; showBossIntro(); }
+    if (e.flying) e.y = game.path[0].y;
+    game.enemies.push(e);
+}
+function canPlaceTower(x, y) {
+    if (game.selectedTowerType !== 'wall' && isOnPath(x, y)) return false;
+    for (var i = 0; i < game.towers.length; i++) {
+        if (distance({ x: x, y: y }, game.towers[i]) < 25) return false;
+    }
+    return true;
+}
+
+function isOnPath(x, y) {
+    for (var i = 0; i < game.path.length - 1; i++) {
+        if (distanceToSegment({ x: x, y: y }, game.path[i], game.path[i + 1]) < 18) return true;
+    }
+    return false;
+}
+
+function placeTower(typeId, x, y) {
+    var tp = TOWER_TYPES[typeId];
+    if (!tp) return false;
+    if (game.gold < tp.cost) { alert('金币不足'); return false; }
+    if (!canPlaceTower(x, y)) { alert('无法放置'); return false; }
+    game.towers.push({
+        x: x, y: y, type: typeId, level: 1, cooldown: 0,
+        secretUpgraded: false, evolved: false, activeSkill: null,
+        fireRateMultiplier: 1, damageMultiplier: 1, rangeMultiplier: 1,
+        hasCritical: false, hasFreeze: false, hasFire: false, health: 100
+    });
+    game.gold -= tp.cost;
+    savedAchievements.stats.totalTowersBuilt++;
+    savedAchievements.session.towersBuiltThisGame++;
+    dailySession.sessionBuilds++;
+    savedAchievements.stats.totalGoldEarned += tp.cost;
+    dailySession.sessionGoldEarned += tp.cost;
+    checkThreeTypes();
+    saveAll();
+    updateUI();
+    checkAchievements();
+    renderDailyTasks();
+    game.ctx.clearRect(0, 0, game.canvas.width, game.canvas.height);
+    drawPath();
+    for (var i = 0; i < game.towers.length; i++) { drawTower(game.towers[i]); }
+    for (var j = 0; j < game.enemies.length; j++) { drawEnemy(game.enemies[j]); }
+    return true;
+}
+
+function checkThreeTypes() {
+    var types = new Set(game.towers.map(function(t) { return t.type; }));
+    if (types.has('basic') && types.has('cannon') && types.has('sniper')) {
+        savedAchievements.session.hasAllThreeTypes = true;
+    }
+}
+
+function selectTower(t) {
+    game.selectedTower = t;
+    var tp = TOWER_TYPES[t.type];
+    document.getElementById('tower-type').textContent = t.evolved ? tp.evolveName : tp.name;
+    document.getElementById('tower-level').textContent = t.level;
+    var dmg = tp.damage + (t.level - 1) * (tp.dmgUp || 0);
+    if (t.secretUpgraded) dmg += (tp.secretBonus || 0);
+    dmg = Math.round(dmg * (t.damageMultiplier || 1) * talentBonuses.dmgMult);
+    document.getElementById('tower-damage').textContent = dmg;
+    document.getElementById('tower-range').textContent = Math.round((tp.range + (t.level - 1) * (tp.rangeUp || 0)) * (t.rangeMultiplier || 1) * talentBonuses.rangeMult);
+    var rect = game.canvas.getBoundingClientRect();
+    document.getElementById('tower-info').style.left = (rect.left + t.x + 20) + 'px';
+    document.getElementById('tower-info').style.top = (rect.top + t.y) + 'px';
+    document.getElementById('tower-info').style.display = 'block';
+    document.getElementById('secret-upgrade').onclick = function() { secretUpgrade(t); };
+    document.getElementById('apply-skill-card').onclick = function() { showCards(t); };
+    var upgradeBtn = document.getElementById('upgrade-tower');
+    var upgradeCost = tp.upgradeCost * t.level;
+    document.getElementById('upgrade-cost').textContent = upgradeCost;
+    upgradeBtn.style.display = (t.level < 5 && !tp.isWall) ? 'inline-block' : 'none';
+    upgradeBtn.onclick = function() {
+        var cost = tp.upgradeCost * t.level;
+        if (game.gold < cost) { alert('金币不足'); return; }
+        game.gold -= cost;
+        t.level++;
+        selectTower(t);
+        updateUI();
+        saveAll();
+    };
+    document.getElementById('sell-tower').onclick = function() { sellTower(t); };
+    document.getElementById('paint-type').onclick = function() { showPaintPanel(t); };
+    document.getElementById('unpaint-type').style.display = typeSkinMap[t.type] ? 'inline-block' : 'none';
+    document.getElementById('unpaint-type').onclick = function() { typeSkinMap[t.type] = null; saveAll(); selectTower(t); };
+    var evolveBtn = document.getElementById('evolve-tower');
+    if (t.level >= 5 && !t.evolved && !tp.isWall) {
+        evolveBtn.style.display = 'inline-block';
+        evolveBtn.onclick = function() { evolveTower(t); };
+    } else {
+        evolveBtn.style.display = 'none';
+    }
+}
+
+function secretUpgrade(t) {
+    if (t.secretUpgraded) { alert('已升级'); return; }
+    if (game.secretCoin < 1) { alert('秘币不足'); return; }
+    game.secretCoin--;
+    t.secretUpgraded = true;
+    savedAchievements.stats.totalSecretUpgrades++;
+    dailySession.sessionSecretUpgrade++;
+    saveAll();
+    updateUI();
+    selectTower(t);
+    checkAchievements();
+    renderDailyTasks();
+}
+
+function sellTower(t) {
+    var tp = TOWER_TYPES[t.type];
+    var price = Math.floor((tp.cost + (t.level - 1) * tp.upgradeCost) * 0.5);
+    var index = game.towers.indexOf(t);
+    if (index > -1) { game.towers.splice(index, 1); }
+    game.gold += price;
+    document.getElementById('tower-info').style.display = 'none';
+    game.selectedTower = null;
+    game.selectedPosition = null;
+    game.ctx.clearRect(0, 0, game.canvas.width, game.canvas.height);
+    drawPath();
+    for (var i = 0; i < game.towers.length; i++) { drawTower(game.towers[i]); }
+    for (var j = 0; j < game.enemies.length; j++) { drawEnemy(game.enemies[j]); }
+    updateUI();
+    saveAll();
+}
+
+function evolveTower(t) {
+    if (t.level < 5) { alert('需5级'); return; }
+    if (t.evolved) { alert('已进化'); return; }
+    if (game.gold < 300) { alert('金币不足'); return; }
+    game.gold -= 300;
+    t.evolved = true;
+    var tp = TOWER_TYPES[t.type];
+    if (tp.evolveEffect) tp.evolveEffect(t);
+    saveAll();
+    updateUI();
+    selectTower(t);
+    sfxEvolve();
+}
+
+function showCards(t) {
+    if (!t) return;
+    var cont = document.getElementById('player-cards');
+    cont.innerHTML = '';
+    for (var i = 0; i < game.ownedCards.length; i++) {
+        var cid = game.ownedCards[i];
+        var c = SKILL_CARDS[cid];
+        if (c && (!t.activeSkill || t.activeSkill !== cid)) {
+            var el = document.createElement('div');
+            el.className = 'skill-card owned';
+            el.innerHTML = '<strong>' + c.name + '</strong><p>' + c.desc + '</p>';
+            el.onclick = (function(cid, t) { return function() { applyCard(t, cid); document.getElementById('skill-cards-panel').style.display = 'none'; }; })(cid, t);
+            cont.appendChild(el);
+        }
+    }
+    if (cont.children.length === 0) cont.innerHTML = '<p>无可用</p>';
+    document.getElementById('skill-cards-panel').style.display = 'block';
+}
+
+function applyCard(t, cid) {
+    if (!t || !cid) return;
+    if (t.activeSkill) game.ownedCards.push(t.activeSkill);
+    t.activeSkill = cid;
+    SKILL_CARDS[cid].effect(t);
+    var idx = game.ownedCards.indexOf(cid);
+    if (idx > -1) game.ownedCards.splice(idx, 1);
+    dailySession.sessionSkillApply++;
+    selectTower(t);
+    saveAll();
+    renderDailyTasks();
+}
+
+function buySkillCard(cid) {
+    var c = SKILL_CARDS[cid];
+    if (!c) return;
+    if (game.ownedCards.indexOf(cid) !== -1) { alert('已拥有'); return; }
+    if (game.gold < c.cost.gold || game.secretCoin < (c.cost.secretCoin || 0)) { alert('货币不足'); return; }
+    game.gold -= c.cost.gold;
+    game.secretCoin -= c.cost.secretCoin || 0;
+    game.ownedCards.push(cid);
+    updateUniqueCards();
+    updateUI();
+    saveAll();
+    checkAchievements();
+    alert('购买成功');
+}
+
+function drawGacha() {
+    if (game.gold < 100) { alert('金币不足'); return; }
+    game.gold -= 100;
+    savedAchievements.stats.totalGachaSpent += 100;
+    savedAchievements.stats.totalGoldEarned += 100;
+    dailySession.sessionGacha++;
+    var res = document.getElementById('gacha-result');
+    if (Math.random() < 0.5) {
+        var ids = Object.keys(SKILL_CARDS);
+        var rid = ids[Math.floor(Math.random() * ids.length)];
+        if (game.ownedCards.indexOf(rid) !== -1) { res.textContent = '获得' + SKILL_CARDS[rid].name + '但已拥有'; }
+        else { game.ownedCards.push(rid); res.textContent = '获得' + SKILL_CARDS[rid].name; }
+        savedAchievements.stats.consecutiveGachaFail = 0;
+        updateUniqueCards();
+    } else {
+        res.textContent = '未中奖';
+        savedAchievements.stats.consecutiveGachaFail++;
+    }
+    updateUI();
+    saveAll();
+    checkAchievements();
+    renderDailyTasks();
+}
+
+function checkin() {
+    var today = new Date().toDateString();
+    var last = game.lastCheckin ? new Date(game.lastCheckin).toDateString() : null;
+    if (last === today) { alert('已签到'); return; }
+    var y = new Date(); y.setDate(y.getDate() - 1);
+    if (last === y.toDateString()) { game.checkinStreak++; } else { game.checkinStreak = 1; }
+    savedAchievements.stats.maxCheckinStreak = Math.max(savedAchievements.stats.maxCheckinStreak, game.checkinStreak);
+    var rw = 100;
+    if (game.checkinStreak >= 7) rw += 50;
+    else if (game.checkinStreak >= 3) rw += 20;
+    game.gold += rw;
+    savedAchievements.stats.totalGoldEarned += rw;
+    game.lastCheckin = new Date().toISOString();
+    dailySession.todayCheckedIn = true;
+    saveAll();
+    updateUI();
+    checkAchievements();
+    renderDailyTasks();
+    alert('签到+' + rw);
+}
+
+function levelUp() {
+    if (game.level >= 10) { alert('已满级'); return; }
+    if (game.gold < 10000) { alert('金币不足'); return; }
+    game.gold -= 10000;
+    savedAchievements.stats.totalGoldEarned += 10000;
+    game.level++;
+    saveAll();
+    updateUI();
+    updateMenuUI();
+    updateShopUI();
+    checkAchievements();
+    alert('升级!' + game.level + '/10');
+}
+
+function handleCanvasClick(e) {
+    var rect = game.canvas.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+    game.selectedPosition = { x: x, y: y };
+    var clicked = false;
+    for (var i = 0; i < game.towers.length; i++) {
+        var t = game.towers[i];
+        var tp = TOWER_TYPES[t.type];
+        var size = (tp && tp.size) ? tp.size : 15;
+        if (distance({ x: x, y: y }, t) < size + 5) { selectTower(t); clicked = true; break; }
+    }
+    if (clicked) return;
+    document.getElementById('tower-info').style.display = 'none';
+    game.selectedTower = null;
+    if (game.selectedTowerType) placeTower(game.selectedTowerType, x, y);
+}
+
+function showMapSelect() {
+    document.getElementById('main-menu').style.display = 'none';
+    document.getElementById('map-select').style.display = 'flex';
+    var btn = document.getElementById('custom-map');
+    if (game.level < 5) { btn.classList.add('custom-map-locked'); btn.title = '需5级'; }
+    else { btn.classList.remove('custom-map-locked'); btn.title = ''; }
+}
+
+function backToMainMenu() {
+    document.getElementById('map-select').style.display = 'none';
+    document.getElementById('main-menu').style.display = 'flex';
+}
+
+function showMapEditor() {
+    if (game.level < 5) { alert('需5级'); return; }
+    document.getElementById('map-select').style.display = 'none';
+    document.getElementById('map-editor').style.display = 'block';
+    mapEditor.isActive = true;
+    mapEditor.pathPoints = [];
+    drawMapEditor();
+}
+
+function backToMapSelect() {
+    document.getElementById('map-editor').style.display = 'none';
+    document.getElementById('map-select').style.display = 'flex';
+    mapEditor.isActive = false;
+}
+
+function addPathPoint(e) {
+    if (!mapEditor.isActive) return;
+    var rect = mapEditor.canvas.getBoundingClientRect();
+    var x = e.clientX - rect.left;
+    var y = e.clientY - rect.top;
+    if (mapEditor.pathPoints.length < 8) {
+        mapEditor.pathPoints.push({ x: x, y: y });
+        drawMapEditor();
+        document.getElementById('path-points-count').textContent = '路径点:' + mapEditor.pathPoints.length;
+    }
+}
+
+function clearMapEditor() { mapEditor.pathPoints = []; drawMapEditor(); document.getElementById('path-points-count').textContent = '路径点:0'; }
+
+function drawMapEditor() {
+    mapEditor.ctx.clearRect(0, 0, 600, 400);
+    mapEditor.ctx.fillStyle = '#27ae60'; mapEditor.ctx.fillRect(0, 185, 10, 30);
+    mapEditor.ctx.fillStyle = '#e74c3c'; mapEditor.ctx.fillRect(590, 185, 10, 30);
+    if (mapEditor.pathPoints.length > 0) {
+        mapEditor.ctx.strokeStyle = '#7f8c8d'; mapEditor.ctx.lineWidth = 30;
+        mapEditor.ctx.beginPath(); mapEditor.ctx.moveTo(0, 200);
+        for (var i = 0; i < mapEditor.pathPoints.length; i++) { mapEditor.ctx.lineTo(mapEditor.pathPoints[i].x, mapEditor.pathPoints[i].y); }
+        mapEditor.ctx.lineTo(600, 200); mapEditor.ctx.stroke();
+        mapEditor.ctx.fillStyle = '#f1c40f';
+        for (var j = 0; j < mapEditor.pathPoints.length; j++) { mapEditor.ctx.beginPath(); mapEditor.ctx.arc(mapEditor.pathPoints[j].x, mapEditor.pathPoints[j].y, 8, 0, Math.PI * 2); mapEditor.ctx.fill(); }
+    }
+}
+
+function saveCustomMapAndStart() {
+    if (mapEditor.pathPoints.length < 1) { alert('至少1个点'); return; }
+    var fp = [{ x: -20, y: 200 }];
+    for (var i = 0; i < mapEditor.pathPoints.length; i++) { fp.push({ x: mapEditor.pathPoints[i].x, y: mapEditor.pathPoints[i].y }); }
+    fp.push({ x: 620, y: 200 });
+    game.path = fp;
+    savedAchievements.session.startedWithCustomMap = true;
+    startGame();
+}
+
+function startGame() {
+    document.getElementById('map-select').style.display = 'none';
+    document.getElementById('map-editor').style.display = 'none';
+    document.getElementById('main-menu').style.display = 'none';
+    document.getElementById('game-container').style.display = 'block';
+    document.getElementById('ui-panel').style.display = 'block';
+    initGame();
+}
+
+function restartGame() { document.getElementById('game-over').style.display = 'none'; initGame(); }
+
+function exitToMainMenu() {
+    game.running = false;
+    if (game.spawnInterval) { clearInterval(game.spawnInterval); game.spawnInterval = null; }
+    document.getElementById('game-container').style.display = 'none';
+    document.getElementById('ui-panel').style.display = 'none';
+    document.getElementById('game-over').style.display = 'none';
+    document.getElementById('main-menu').style.display = 'flex';
+    saveAll();
+    updateMenuUI();
+    checkAchievements();
+    renderDailyTasks();
+}
+
+function showShopTab(tabId) {
+    var tabs = document.querySelectorAll('.shop-tab');
+    for (var i = 0; i < tabs.length; i++) { tabs[i].classList.remove('active'); }
+    var contents = document.querySelectorAll('.shop-tab-content');
+    for (var j = 0; j < contents.length; j++) { contents[j].classList.remove('active'); }
+    document.querySelector('[data-tab="' + tabId + '"]').classList.add('active');
+    document.getElementById(tabId).classList.add('active');
+    if (tabId === 'tab-achievements') renderAchievements();
+    if (tabId === 'tab-synthesize') renderSynthesize();
+}
+
+function endGame() {
+    sfxGameOver();
+    game.running = false;
+    if (game.spawnInterval) { clearInterval(game.spawnInterval); game.spawnInterval = null; }
+    document.getElementById('final-score').textContent = '得分:' + game.score;
+    document.getElementById('game-over').style.display = 'block';
+    savedAchievements.stats.waveReached = Math.max(savedAchievements.stats.waveReached, game.wave);
+    saveAll();
+    checkAchievements();
+    renderDailyTasks();
+}
+
+function clearData() {
+    if (!confirm('确定清除？')) return;
+    game.gold = 100; game.secretCoin = 0; game.score = 0; game.ownedCards = []; game.lastCheckin = null;
+    game.checkinStreak = 0; game.level = 1; game.ownedSkins = ['skin_default']; game.equippedSkin = 'skin_default';
+    game.seasonLevel = 0; game.seasonExp = 0;
+    savedAchievements.unlocked = {};
+    savedAchievements.stats = { totalKills: 0, totalTowersBuilt: 0, totalSecretUpgrades: 0, totalGachaSpent: 0, totalGoldEarned: 0, totalScoreEarned: 0, uniqueCardsCollected: 0, consecutiveGachaFail: 0, maxCheckinStreak: 0, customMapWavesCleared: 0, waveReached: 0 };
+    savedAchievements.session = { towersBuiltThisGame: 0, hasAllThreeTypes: false, perfectFirst5Waves: true, startedWithCustomMap: false };
+    savedDailyTasks.date = ''; savedDailyTasks.tasks = []; savedDailyTasks.completed = {};
+    savedData.talents = {}; savedData.highScore = 0; savedData.highWave = 0;
+    for (var i = 0; i < ENCYCLOPEDIA.length; i++) { ENCYCLOPEDIA[i].killed = false; }
+    talentBonuses = { goldMult: 1, dmgMult: 1, speedMult: 1, rangeMult: 1, extraLives: 0 };
+    for (var k in typeSkinMap) { delete typeSkinMap[k]; }
+    saveAll(); updateUI(); updateMenuUI(); updateShopUI();
+    renderAchievements(); renderDailyTasks(); renderSkinShop(); renderTalentPanel(); renderEncyclopedia(); renderRanking(); renderSeason();
+    alert('已清除');
+}
+
+function init() {
+    initDailyTasks();
+    checkOfflineReward();
+    document.getElementById('start-game').addEventListener('click', showMapSelect);
+    document.getElementById('how-to-play').addEventListener('click', function() { document.getElementById('instructions').style.display = 'block'; });
+    document.getElementById('close-instructions').addEventListener('click', function() { document.getElementById('instructions').style.display = 'none'; });
+    document.getElementById('random-map').addEventListener('click', function() { savedAchievements.session.startedWithCustomMap = false; game.path = generateRandomMap(); startGame(); });
+    document.getElementById('custom-map').addEventListener('click', showMapEditor);
+    document.getElementById('back-to-main').addEventListener('click', backToMainMenu);
+    document.getElementById('editor-clear').addEventListener('click', clearMapEditor);
+    document.getElementById('editor-back').addEventListener('click', backToMapSelect);
+    document.getElementById('editor-save').addEventListener('click', saveCustomMapAndStart);
+    mapEditor.canvas.addEventListener('click', addPathPoint);
+    document.getElementById('exit-game').addEventListener('click', exitToMainMenu);
+    document.getElementById('save-slot-btn').addEventListener('click', function() { localStorage.setItem('tdSaveSlot', JSON.stringify({ gold: game.gold, secretCoin: game.secretCoin, score: game.score, ownedCards: game.ownedCards, lastCheckin: game.lastCheckin, checkinStreak: game.checkinStreak, level: game.level, ownedSkins: game.ownedSkins, equippedSkin: game.equippedSkin, towers: game.towers, enemies: game.enemies, projectiles: game.projectiles, path: game.path, wave: game.wave, lives: game.lives })); alert('存档已保存！当前第' + game.wave + '波'); });
+    document.getElementById('restart-game').addEventListener('click', restartGame);
+    document.getElementById('return-menu').addEventListener('click', exitToMainMenu);
+    game.canvas.addEventListener('click', handleCanvasClick);
+    document.getElementById('shop-btn').addEventListener('click', function() { document.getElementById('shop').style.display = 'block'; updateShopUI(); renderAchievements(); showShopTab('tab-shop-items'); });
+    document.getElementById('close-shop').addEventListener('click', function() { document.getElementById('shop').style.display = 'none'; });
+    var shopTabs = document.querySelectorAll('.shop-tab');
+    for (var i = 0; i < shopTabs.length; i++) { shopTabs[i].addEventListener('click', function() { showShopTab(this.dataset.tab); }); }
+    document.getElementById('level-up-btn').addEventListener('click', levelUp);
+    document.getElementById('exchange-in-shop').addEventListener('click', function() { if (game.gold >= 100) { game.gold -= 100; game.secretCoin++; saveAll(); updateUI(); alert('兑换成功'); } else alert('金币不足'); });
+    document.getElementById('score-to-gold').addEventListener('click', function() { if (game.score >= 1000) { game.score -= 1000; game.gold += 100; saveAll(); updateUI(); alert('兑换成功'); } else alert('积分不足'); });
+    document.getElementById('shop-gacha').addEventListener('click', drawGacha);
+    document.getElementById('shop-checkin').addEventListener('click', checkin);
+    document.getElementById('daily-tasks-btn').addEventListener('click', function() { document.getElementById('daily-tasks-panel').style.display = 'block'; renderDailyTasks(); });
+    document.getElementById('close-daily-tasks').addEventListener('click', function() { document.getElementById('daily-tasks-panel').style.display = 'none'; });
+    document.getElementById('skin-shop-btn').addEventListener('click', function() { document.getElementById('skin-panel').style.display = 'block'; renderSkinShop(); });
+    document.getElementById('close-skin-shop').addEventListener('click', function() { document.getElementById('skin-panel').style.display = 'none'; });
+    document.getElementById('talent-btn').addEventListener('click', function() { document.getElementById('talent-panel').style.display = 'block'; renderTalentPanel(); });
+    document.getElementById('close-talent').addEventListener('click', function() { document.getElementById('talent-panel').style.display = 'none'; });
+    document.getElementById('season-btn').addEventListener('click', function() { document.getElementById('season-panel').style.display = 'block'; renderSeason(); });
+    document.getElementById('close-season').addEventListener('click', function() { document.getElementById('season-panel').style.display = 'none'; });
+    document.getElementById('encyclopedia-btn').addEventListener('click', function() { document.getElementById('encyclopedia-panel').style.display = 'block'; renderEncyclopedia(); });
+    document.getElementById('close-encyclopedia').addEventListener('click', function() { document.getElementById('encyclopedia-panel').style.display = 'none'; });
+    document.getElementById('ranking-btn').addEventListener('click', function() { document.getElementById('ranking-panel').style.display = 'block'; renderRanking(); });
+    document.getElementById('close-ranking').addEventListener('click', function() { document.getElementById('ranking-panel').style.display = 'none'; });
+    document.getElementById('gacha-btn').addEventListener('click', function() { document.getElementById('gacha-panel').style.display = 'block'; });
+    document.getElementById('close-gacha').addEventListener('click', function() { document.getElementById('gacha-panel').style.display = 'none'; });
+    document.getElementById('draw-gacha').addEventListener('click', drawGacha);
+    document.getElementById('load-slot-btn').addEventListener('click', function() { var raw = localStorage.getItem('tdSaveSlot'); if (!raw) { alert('没有存档'); return; } if (!confirm('读取存档会覆盖当前进度，确定？')) return; var d = JSON.parse(raw); game.gold = d.gold; game.secretCoin = d.secretCoin; game.score = d.score; game.ownedCards = d.ownedCards; game.lastCheckin = d.lastCheckin; game.checkinStreak = d.checkinStreak; game.level = d.level; game.ownedSkins = d.ownedSkins; game.equippedSkin = d.equippedSkin; if (d.towers) game.towers = d.towers; if (d.enemies) game.enemies = d.enemies; if (d.projectiles) game.projectiles = d.projectiles; if (d.path) game.path = d.path; if (d.wave) game.wave = d.wave; if (d.lives) game.lives = d.lives; document.getElementById('map-select').style.display = 'none'; document.getElementById('main-menu').style.display = 'none'; document.getElementById('game-container').style.display = 'block'; document.getElementById('ui-panel').style.display = 'block'; updateUI(); game.running = true; gameLoop(); alert('存档已读取！恢复第' + game.wave + '波'); });
+    document.getElementById('daily-checkin').addEventListener('click', checkin);
+    document.getElementById('clear-data-btn').addEventListener('click', clearData);
+    document.getElementById('close-cards-panel').addEventListener('click', function() { document.getElementById('skill-cards-panel').style.display = 'none'; });
+    var towerBtns = document.querySelectorAll('.tower-option');
+    for (var j = 0; j < towerBtns.length; j++) { towerBtns[j].addEventListener('click', function(e) { game.selectedTowerType = e.target.dataset.type; }); }
+    var buyBtns = document.querySelectorAll('.buy-btn[data-card]');
+    for (var k = 0; k < buyBtns.length; k++) { buyBtns[k].addEventListener('click', function(e) { buySkillCard(e.target.dataset.card); }); }
+    var allBtns = document.querySelectorAll('.menu-button, .buy-btn, .tower-option');
+    for (var b = 0; b < allBtns.length; b++) { allBtns[b].addEventListener('click', function() { sfxClick(); }); }
+    updateMenuUI(); updateShopUI();
+    renderAchievements(); renderDailyTasks(); renderSkinShop(); renderTalentPanel(); renderEncyclopedia(); renderRanking(); renderSeason(); renderSynthesize();
+    updateUniqueCards();
+    checkAchievements();
+}
+init();
+</script>
+<script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+    }
+</script>
+</body>
+<link rel="manifest" href="manifest.json">
+</html>
